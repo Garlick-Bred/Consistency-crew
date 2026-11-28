@@ -383,6 +383,27 @@ async function ingest(req, env) {
   let b = {};
   const text = await req.text();
   try { b = JSON.parse(text); } catch { return err(400, 'Send the run as JSON.'); }
+  // Shortcuts can't read whole workouts on every iPhone, so it can instead send the last few
+  // hours of Walking + Running Distance samples, one per line as "date|value". The run is
+  // the most recent unbroken stretch of samples (gaps under 3 minutes).
+  if (b.samples && !b.start) {
+    const pts = String(b.samples).split(/\r?\n/).map((l) => {
+      const [d, v] = l.split('|');
+      const t = Date.parse(String(d || '').trim());
+      return { t, d: String(d || '').trim(), v: toKm(v, b.unit || v) };
+    }).filter((x) => !isNaN(x.t) && x.v != null).sort((a, c) => a.t - c.t);
+    if (!pts.length) return err(400, 'No distance samples came through. Check the Find Health Samples step.');
+    let i = pts.length - 1;
+    while (i > 0 && pts[i].t - pts[i - 1].t < 180000) i--;
+    const run = pts.slice(i);
+    const kmSum = run.reduce((a, x) => a + x.v, 0);
+    if (kmSum < 0.5) return err(400, 'That looked like less than 0.5 km, so it was not saved.');
+    const last = run[run.length - 1], first = run[0];
+    const avgGap = run.length > 1 ? (last.t - first.t) / (run.length - 1) : 60000;
+    b.start = first.d;
+    b.distance = kmSum;
+    b.duration = Math.round((last.t - first.t + avgGap) / 1000);
+  }
   const start = b.start || b.startDate || b['Start Date'];
   const day = localDay(start);
   if (!day) return err(400, 'The run needs a start date.');
