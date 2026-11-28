@@ -406,7 +406,8 @@ async function ingest(req, env) {
   }
   const start = b.start || b.startDate || b['Start Date'];
   const day = localDay(start);
-  if (!day) return err(400, 'The run needs a start date.');
+  const got = () => ' Received: ' + JSON.stringify(b).slice(0, 400);
+  if (!day) return err(400, 'The run needs a start date.' + got());
   const startMs = Date.parse(start) || Date.parse(day + 'T12:00:00Z');
   const endMs = Date.parse(b.end || b.endDate || b['End Date'] || '') || null;
   let durationSec = toSec(b.duration ?? b.Duration) || (endMs && endMs > startMs ? Math.round((endMs - startMs) / 1000) : null);
@@ -414,7 +415,7 @@ async function ingest(req, env) {
   const km = toKm(b.distance ?? b['Total Distance'], b.distanceUnit || b.unit);
   const hr = numIn(b.avgHR ?? b.heartRate ?? b['Average Heart Rate']);
   const kcal = numIn(b.energy ?? b.calories ?? b['Active Energy']);
-  if (!durationSec && !km) return err(400, 'The run needs a distance or a duration.');
+  if (!durationSec && !km) return err(400, 'The run needs a distance or a duration.' + got());
 
   // Where this user's sessions and workouts live, and who the athlete is.
   let sessCol = 'sessions', wkCol = 'workouts', athlete = 'me';
