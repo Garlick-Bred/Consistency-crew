@@ -344,7 +344,9 @@ async function api(req, env, url) {
 function numIn(v) {
   if (v == null) return null;
   if (typeof v === 'number') return isFinite(v) ? v : null;
-  const m = String(v).replace(/,/g, '.').match(/-?\d+(\.\d+)?/);
+  // "6,312" is a thousands separator; "5,2" is a decimal comma.
+  const t = String(v).replace(/(\d),(?=\d{3}(\D|$))/g, '$1').replace(/,/g, '.');
+  const m = t.match(/-?\d+(\.\d+)?/);
   return m ? parseFloat(m[0]) : null;
 }
 function toKm(v, unit) {
@@ -358,7 +360,7 @@ function toKm(v, unit) {
 function toSec(v) {
   if (v == null || v === '') return null;
   if (typeof v === 'number') return v > 0 ? v : null;
-  const t = String(v).trim();
+  const t = String(v).trim().replace(/(\d),(?=\d{3}(\D|$))/g, '$1');
   if (/^\d+(:\d{1,2}){1,2}$/.test(t)) return t.split(':').reduce((a, x) => a * 60 + +x, 0);
   let sec = 0, hit = false;
   for (const [re, mul] of [[/(\d+(?:\.\d+)?)\s*h/i, 3600], [/(\d+(?:\.\d+)?)\s*m(?!s)/i, 60], [/(\d+(?:\.\d+)?)\s*s/i, 1]]) {
@@ -458,7 +460,7 @@ async function ingest(req, env) {
     workoutId: plan ? plan.id : null, title: plan ? plan.title : 'Run', athlete,
     date: new Date(startMs).toISOString(), day, durationSec: durationSec ? Math.round(durationSec) : null, effort: null,
     notes: bits.length ? 'From Apple Watch · ' + bits.join(' · ') : 'From Apple Watch',
-    entries: [{ exId, mode: 'distance', sets: [set] }], prs: [], source: 'watch', updatedAt: Date.now(),
+    entries: [{ exId, mode: 'distance', sets: [set] }], prs: [], source: 'watch', raw: { duration: String(b.duration ?? '').slice(0, 40), distance: String(b.distance ?? '').slice(0, 40) }, updatedAt: Date.now(),
   };
   await env.DB.batch([
     env.DB.prepare('INSERT INTO docs (scope,col,id,data,updated_at) VALUES (?,?,?,?,?)').bind(scope, sessCol, sid, JSON.stringify(session), Date.now()),
