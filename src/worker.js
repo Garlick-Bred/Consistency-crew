@@ -427,8 +427,11 @@ async function ingest(req, env) {
     if (!cid) return err(409, 'Your coach has not finished setting up your profile yet.');
     sessCol = `members/${row.id}/sessions`; wkCol = `members/${row.id}/workouts`; athlete = cid;
   }
-  const sid = 'aw' + Math.floor(startMs / 1000);
-  const dup = await env.DB.prepare('SELECT 1 FROM docs WHERE scope=? AND col=? AND id=?').bind(scope, sessCol, sid).first();
+  // The Find Workout action only gives the date (time shows as noon), so a run is
+  // identified by its day plus its distance/duration, not by its start time.
+  const sid = 'aw' + day.replace(/-/g, '') + '-' + (km ? Math.round(km * 100) : 't' + Math.round(durationSec || 0));
+  const legacy = 'aw' + Math.floor(startMs / 1000);
+  const dup = await env.DB.prepare("SELECT 1 FROM docs WHERE scope=? AND col=? AND (id=? OR (id=? AND json_extract(data,'$.entries[0].sets[0].d')=?))").bind(scope, sessCol, sid, legacy, km ? Math.round(km * 100) / 100 : -1).first();
   if (dup) return new Response('Already saved this run.', { headers: { 'content-type': 'text/plain' } });
 
   // Match a planned run on the same day that has not been logged yet.
