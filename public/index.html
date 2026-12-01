@@ -1709,7 +1709,7 @@ function onField(e){const t=e.target;
   if(t.dataset.bf&&BUILD){BUILD[t.dataset.bf]=t.value;BUILD._dirty=true}
   else if(t.dataset.bs&&BUILD){const [i,j,f]=t.dataset.bs.split(',');const s=BUILD.blocks[+i]?.sets[+j];if(!s)return;s[f]=f==='rest'?+t.value:f==='t'?parseDur(t.value):(f==='w'||f==='w2'||f==='d'||f==='rpe')?num(t.value):t.value;BUILD._dirty=true}
   else if(t.dataset.bn!==undefined&&BUILD){BUILD.blocks[+t.dataset.bn].note=t.value;BUILD._dirty=true}
-  else if(t.dataset.ls&&LIVE){const [j,f]=t.dataset.ls.split(',');const sets=LIVE.blocks[LIVE.idx]?.sets||[];const s=sets[+j];if(s){s[f]=t.value;(s._m=s._m||{})[f]=1;for(let k=+j+1;k<sets.length;k++){const n=sets[k];if(n.done||(n._m&&n._m[f]))continue;n[f]=t.value;const inp=document.querySelector(`[data-ls="${k},${f}"]`);if(inp)inp.value=t.value}saveLiveSoon()}}
+  else if(t.dataset.ls&&LIVE){const [j,f]=t.dataset.ls.split(',');const sets=LIVE.blocks[LIVE.idx]?.sets||[];const s=sets[+j];if(s){s[f]=t.value;(s._m=s._m||{})[f]=1;if(s._a)delete s._a[f];for(let k=+j+1;k<sets.length;k++){const n=sets[k];if(n._m&&n._m[f])continue;const blank=n[f]===''||n[f]==null;if(n.done&&!blank&&!(n._a&&n._a[f]))continue;n[f]=t.value;(n._a=n._a||{})[f]=1;const inp=document.querySelector(`[data-ls="${k},${f}"]`);if(inp)inp.value=t.value}saveLiveSoon()}}
   else if(t.dataset.lc!==undefined&&LIVE){const b=LIVE.blocks[+t.dataset.lc];if(b){b.cmt=t.value;saveLiveSoon()}}
   else if(t.dataset.lf&&LIVE){LIVE[t.dataset.lf]=t.value;saveLiveSoon()}
   else if(t.dataset.ef&&EDITEX){EDITEX[t.dataset.ef]=t.value}
