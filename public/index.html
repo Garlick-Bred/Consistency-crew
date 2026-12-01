@@ -437,6 +437,8 @@ details.how p{color:#b5b5bb;padding-bottom:14px}
 .lset.done .sn{color:#fff}
 .aw-k{display:grid;gap:6px;background:var(--panel2);border-radius:14px;padding:12px}.aw-k code{font-size:13px;word-break:break-all;user-select:all}.aw-k .btn{justify-self:start}
 .fixd{display:grid;gap:8px}.fixd-r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fixd-r input{width:110px!important;font:700 18px var(--d)}.fixd-r span{color:var(--mute);font-weight:600}
+@keyframes swl{from{transform:translateX(36px);opacity:.4}to{transform:none;opacity:1}}@keyframes swr{from{transform:translateX(-36px);opacity:.4}to{transform:none;opacity:1}}
+.hero.sw-l>div:first-child{animation:swl .24s ease-out}.hero.sw-r>div:first-child{animation:swr .24s ease-out}
 .au{position:fixed;inset:0;z-index:90;background:var(--bg);overflow-y:auto;display:grid;place-items:start center;padding:max(28px,env(safe-area-inset-top)) 18px 40px}
 .au-card{width:min(440px,100%);display:grid;gap:16px;padding-top:4vh}.au-card h1{font-size:40px;text-transform:uppercase;font-style:italic}.au-logo{height:44px;width:auto;justify-self:start;margin-bottom:10px}
 :root[data-theme=dark] .au-logo{content:url(cc-word-w.png)}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .au-logo{content:url(cc-word-w.png)}}
@@ -983,6 +985,14 @@ function lockedView(){const w=PROFILE&&PROFILE.join;return `<div class="loading"
 function renderResume(){const r=$('#resume');if(LIVE&&!LIVE_OPEN()){r.innerHTML=`<button class="resume" data-act="resume" type="button"><span>${ic('flame',18)}</span><span>${esc(LIVE.title)} · <span id="rs-clock">${dur((Date.now()-LIVE.start)/1000)}</span></span><b>Resume</b></button>`}else r.innerHTML=''}
 
 /* ---------- views ---------- */
+// Swipe the Today card left/right to move to the next/previous day.
+let HSEL=null,HSWP=null;
+function heroGo(step){const base=new Date((HSEL||TODAY())+'T12:00:00');const nd=addDays(base,step);const k=dkey(nd);
+  UI.hDay=k;UI.hWk=Math.round((weekStart(nd)-weekStart(new Date()))/(7*864e5));haptic&&haptic();render();
+  const h=$('.hero');if(h){h.classList.remove('sw-l','sw-r');void h.offsetWidth;h.classList.add(step>0?'sw-l':'sw-r')}}
+document.addEventListener('touchstart',e=>{const h=e.target.closest&&e.target.closest('.hero');if(!h||e.touches.length!==1)return;HSWP={x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}},{passive:true});
+document.addEventListener('touchend',e=>{if(!HSWP)return;const t=e.changedTouches[0];const dx=t.clientX-HSWP.x,dy=t.clientY-HSWP.y,dt=Date.now()-HSWP.t;HSWP=null;
+  if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5&&dt<800)heroGo(dx<0?1:-1)},{passive:true});
 function vToday(){
   const a=CM||'me';const now=new Date();const ws=weekStart(now);const wsk=dkey(ws),lwk=dkey(addDays(ws,-7));
   const mine=sessOf(a);const wk=mine.filter(s=>s.day>=wsk),lw=mine.filter(s=>s.day>=lwk&&s.day<wsk);
@@ -990,7 +1000,7 @@ function vToday(){
   const ups=upcoming(a);const next=ups[0];const hr=now.getHours();
   const greet=(hr<12?'Good morning':hr<17?'Good afternoon':'Good evening')+', '+(CM?athName(CM).split(' ')[0]:(S.settings.name||'Coach'));
   const trainedDays=new Set(mine.map(s=>s.day));const planned=new Set(S.workouts.filter(w=>w.assignee===a&&w.date).map(w=>w.date));
-  const hw=UI.hWk||0,vs=addDays(ws,7*hw);const selK=UI.hDay||(hw===0?(next?.date&&next.date<dkey(addDays(ws,7))?next.date:TODAY()):null);
+  const hw=UI.hWk||0,vs=addDays(ws,7*hw);const selK=UI.hDay||(hw===0?(next?.date&&next.date<dkey(addDays(ws,7))?next.date:TODAY()):null);HSEL=selK||dkey(vs);
   const days=`<div class="wk-h"><button class="icb wk-nav" data-act="hwk" data-d="-1" aria-label="Previous week" type="button">${ic('left',18)}</button><span class="wk-l">${hw===0?'This week':hw===1?'Next week':hw===-1?'Last week':`${vs.toLocaleDateString('en-CA',{month:'short',day:'numeric'})} – ${addDays(vs,6).toLocaleDateString('en-CA',{month:'short',day:'numeric'})}`}${hw||UI.hDay?` · <button class="lnk wk-today" data-act="hday" data-d="" type="button">Back to today</button>`:''}</span><button class="icb wk-nav" data-act="hwk" data-d="1" aria-label="Next week" type="button">${ic('right',18)}</button></div>`+[...Array(7)].map((_,i)=>{const d=addDays(vs,i),k=dkey(d);return `<button class="wd ${trainedDays.has(k)?'on':''} ${k===TODAY()?'td':''} ${planned.has(k)&&!trainedDays.has(k)?'pl':''} ${k===selK?'sel':''}" data-act="hday" data-d="${k}" aria-label="${esc(d.toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'}))}${planned.has(k)?', workout planned':''}${trainedDays.has(k)?', trained':''}" aria-pressed="${k===selK}" type="button"><span>${'MTWTFSS'[i]}</span><b>${d.getDate()}</b></button>`}).join('');
   const r=70,C=2*Math.PI*r,p=Math.min(1,goal?wk.length/goal:0);
   const ringSvg=`<svg viewBox="0 0 168 168" width="168" height="168" class="ring ${FIRSTRING?'anim':''}" role="img" aria-label="${wk.length} of ${goal} sessions this week"><circle cx="84" cy="84" r="82" class="r-o"/><circle cx="84" cy="84" r="${r}" class="r-t"/><circle cx="84" cy="84" r="${r}" class="r-p" style="--C:${C}" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}" transform="rotate(-90 84 84)"/><circle cx="84" cy="84" r="54" class="r-i"/><text x="84" y="96" font-size="42">${wk.length}<tspan font-size="22" fill="#8d8d95">/${goal}</tspan></text></svg>`;
