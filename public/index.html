@@ -1414,9 +1414,10 @@ function lastPerf(a,exId,before){for(const s of sessOf(a)){if(before&&s.date>=be
 function bestBefore(a,exId,m){let b=0;for(const s of sessOf(a))for(const e of s.entries||[])if(e.exId===exId)for(const z of e.sets)b=Math.max(b,mval(m,z));return b}
 function liveFields(b,ex){const m=b.mode||'reps';const met=ex?.metric||'load';const anyW=b.sets.some(x=>x.plan&&x.plan.w!=null&&x.plan.w!=='');
   return {w:m!=='distance'&&(met==='load'||anyW||m==='weight'),r:['reps','range','weight','amrap','rpe'].includes(m),rpe:m==='rpe',t:m==='time'||m==='distance',d:m==='distance'}}
-function liveBlock(b0,a){const b=normBlock(b0);const ex=exById(b.exId)||{metric:'load'};const lp=lastPerf(a,b.exId);const u=b.u||ex.unit||dU();
+function liveBlock(b0,a){const b=normBlock(b0);const ex=exById(b.exId)||{metric:'load'};const lp=lastPerf(a,b.exId);const pu=b.u||ex.unit||dU();const u=dU();// always start in the profile's unit
   return {exId:b.exId,mode:b.mode,u,note:b.note||'',cmt:'',superset:!!b.superset,sets:(b.sets||[]).map((x,j)=>{const ls=lp&&(lp.e.sets[j]||lp.e.sets[lp.e.sets.length-1]);
-    const w=x.w!=null&&x.w!==''?x.w:(ls&&ls.w?conv(+ls.w,ls.u||'kg',u):'');
+    const cv=(v,f)=>{if(f===u)return v;const n=conv(+v,f,u),st=u==='lb'?5:2.5;return Math.round(n/st)*st};// converted weights land on gym-friendly steps
+    const w=x.w!=null&&x.w!==''?cv(x.w,pu):(ls&&ls.w?cv(ls.w,ls.u||lp.e.u||'kg'):'');
     const r=b.mode==='amrap'?'':(firstNum(x.r)??(ls&&ls.r!=null?ls.r:''));
     return {plan:{...x},rest:+x.rest||0,w,r,t:b.mode==='time'?(x.t||''):(b.mode==='distance'&&ls?(ls.t||''):''),d:b.mode==='distance'?(x.d||''):'',rpe:'',done:false}})}}
 function startLive(w,a){
@@ -1442,7 +1443,7 @@ function lvBest(a,exId,u){let best=null,e1=0;for(const {e} of exHist(a,exId))for
 function lvStats(b,ex){const m=ex.metric||'load';const u=b.u||'kg';const lp=lastPerf(LIVE.athlete,b.exId);if(!lp)return '';
  const bs=LIVE.blocks.indexOf(b);const bb=(m==='load')?lvBest(LIVE.athlete,b.exId,u):null;
  const rw=(l,v,act)=>`<${act?'button type="button" data-act="'+act+'"':'div'} class="lv-sr"><span>${l}</span><b>${esc(v)}</b>${act?ic('right',16):''}</${act?'button':'div'}>`;
- return `<div class="lv-st"><p class="lv-sth">${ic('hist',15)}Previous performance</p>${rw('Last',lvSum(m,lp.e.sets,lp.e.u||u),'lhist')}${bb&&bb.best?rw('Best set',`${fmtW(bb.best.w)} ${u}${bb.best.r?' × '+bb.best.r:''}`):''}${bb&&bb.e1?rw('Est. 1RM',`${fmtW(bb.e1)} ${u}`,'lpct'):''}</div>`}
+ return `<div class="lv-st"><p class="lv-sth">${ic('hist',15)}Previous performance</p>${rw('Last',lvSum(m,lp.e.sets.map(z=>({...z,w:z.w?conv(+z.w,z.u||lp.e.u||'kg',u):z.w,u})),u),'lhist')}${bb&&bb.best?rw('Best set',`${fmtW(bb.best.w)} ${u}${bb.best.r?' × '+bb.best.r:''}`):''}${bb&&bb.e1?rw('Est. 1RM',`${fmtW(bb.e1)} ${u}`,'lpct'):''}</div>`}
 function lvPanel(title,html,o={}){return new Promise(res=>{const d=document.createElement('div');d.className='asht'+(LTH==='light'?' light':'');d.innerHTML=`<div class="asht-p" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h3>${esc(title)}</h3><div class="asht-b">${html}</div></div><button class="asht-x" data-r="" type="button">${o.cancel||'Cancel'}</button>`;
  const close=v=>{d.classList.remove('on');setTimeout(()=>d.remove(),220);res(v)};
  d.addEventListener('click',e=>{if(e.target===d)return close(null);const yb=e.target.closest('[data-yt]');if(yb){const f=document.createElement('iframe');f.src=`https://www.youtube.com/embed/${yb.dataset.yt}?autoplay=1&playsinline=1&rel=0&modestbranding=1${yb.dataset.st?'&start='+yb.dataset.st:''}`;f.title='Demo video';f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';const w=document.createElement('div');w.className='tip-v';w.append(f);yb.replaceWith(w);return}const b=e.target.closest('[data-r]');if(!b)return;const v=b.dataset.r;if(o.onPick&&v&&o.onPick(v,d)===false)return;haptic&&haptic();close(v||null)});
