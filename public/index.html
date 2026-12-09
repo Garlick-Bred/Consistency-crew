@@ -1748,6 +1748,12 @@ function kpKey(k){if(!KP)return;haptic();if(!KP)return;if(!KP)return;if(!LIVE||L
   else if(k==='.'){if(!KP.dec||v.includes('.'))return;v=(v||'0')+'.'}
   else{if(v.replace('.','').length>=6)return;v=v==='0'?k:v+k}
   KP.v=v;KP.fresh=false;kpCommit();kpPaint()}
+// A tap that turned into a scroll must not count as a tap. iOS can still fire a click
+// (especially on the invisible haptic switches), so ignore clicks after the finger moved.
+let TGUARD=null;
+document.addEventListener('touchstart',e=>{const t=e.touches[0];TGUARD={x:t.clientX,y:t.clientY,moved:false}},{capture:true,passive:true});
+document.addEventListener('touchmove',e=>{if(!TGUARD||TGUARD.moved)return;const t=e.touches[0];if(Math.hypot(t.clientX-TGUARD.x,t.clientY-TGUARD.y)>8)TGUARD.moved=true},{capture:true,passive:true});
+document.addEventListener('click',e=>{if(TGUARD&&TGUARD.moved){e.preventDefault();e.stopImmediatePropagation();TGUARD=null}},true);
 document.addEventListener('click',e=>{const fb=e.target.closest&&e.target.closest('#live [data-b]');if(fb&&LIVE&&!LIVE.fin)LIVE.idx=+fb.dataset.b;},true);
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-hsw]'))return;const inp=e.target.closest&&e.target.closest('#live input[data-kp]');if(inp){e.preventDefault();kpOpen(inp);return}
   if(KP&&!e.target.closest('#kp'))kpClose()},true);
