@@ -9,6 +9,9 @@ const SESSION_DAYS = 60;
 // modest and every password is first mixed with a secret pepper (PEPPER) that never
 // lives in the database. A leaked database alone is not enough to test guesses offline.
 const PBKDF2_ITER = 20000;
+// A client account may keep this many documents per collection, each up to this size.
+const CLIENT_DOCS_MAX = 3000;
+const CLIENT_DOC_MAX = 200000;
 const enc = new TextEncoder();
 
 const json = (data, status = 200, headers = {}) =>
@@ -102,6 +105,21 @@ async function limited(env, key, max, windowMs) {
   else await env.DB.prepare('UPDATE attempts SET n=n+1 WHERE k=?').bind(key).run();
   return false;
 }
+// The coach's invite code lives in their private collection, which clients cannot read.
+async function inviteCode(env, coachId, create) {
+  const d = await env.DB.prepare("SELECT data FROM docs WHERE scope=? AND col='private' AND id='invite'").bind(coachId).first();
+  let code = null;
+  try { code = d ? JSON.parse(d.data).code : null; } catch {}
+  if (typeof code === 'string' && /^[a-f0-9]{16,64}$/.test(code)) return code;
+  if (!create) return null;
+  return newInvite(env, coachId);
+}
+async function newInvite(env, coachId) {
+  const code = hex(randBytes(10));
+  await env.DB.prepare('INSERT OR REPLACE INTO docs (scope,col,id,data,updated_at) VALUES (?,?,?,?,?)')
+    .bind(coachId, 'private', 'invite', JSON.stringify({ code, updatedAt: Date.now() }), Date.now()).run();
+  return code;
+}
 const clearLimit = (env, key) => env.DB.prepare('DELETE FROM attempts WHERE k=?').bind(key).run();
 
 async function readBody(req) {
@@ -133,6 +151,8 @@ async function api(req, env, url) {
       if (await limited(env, 'setup', 10, 36e5)) return err(429, 'Too many tries. Wait an hour.');
       return err(403, 'That setup code is not right.');
     }
+    // The setup code works once: after a coach exists it creates nothing.
+    if (await env.DB.prepare("SELECT 1 FROM users WHERE role='coach'").first()) return err(403, 'A coach account already exists. Log in instead.');
     const email = cleanEmail(b.email), name = cleanName(b.name);
     if (!validEmail(email)) return err(400, 'Enter a valid email.');
     if (!name) return err(400, 'Enter your name.');
@@ -156,6 +176,9 @@ async function api(req, env, url) {
     if (String(b.password || '').length < 8) return err(400, 'Use at least 8 characters for your password.');
     const coach = await env.DB.prepare("SELECT id FROM users WHERE id=? AND role='coach'").bind(String(b.coachId || '')).first();
     if (!coach) return err(400, 'Pick your coach.');
+    // Sign-up is by invitation: the code travels in the coach's sign-up link.
+    const want = await inviteCode(env, coach.id, false);
+    if (!want || !safeEqual(String(b.invite || '').trim(), want)) return err(403, 'That sign-up link is not valid. Ask your coach for their current link.');
     if (await env.DB.prepare('SELECT 1 FROM users WHERE email=?').bind(email).first()) return err(409, 'That email already has an account. Log in instead.');
     const id = newId();
     const { hash, salt } = await hashPassword(String(b.password));
@@ -177,13 +200,22 @@ async function api(req, env, url) {
   if (path === '/login' && method === 'POST') {
     const b = await readBody(req);
     const email = cleanEmail(b.email);
-    const key = 'login:' + email;
-    if (await limited(env, key, 10, 15 * 6e4)) return err(429, 'Too many tries. Wait 15 minutes and try again.');
+    const ip = req.headers.get('cf-connecting-ip') || 'x';
+    // Ten tries per email from one address, so a stranger cannot lock someone out from
+    // elsewhere; a cap per address against trying many emails; a loose cap per email.
+    const key = 'login:' + email + ':' + ip;
+    const tooMany = [await limited(env, key, 10, 15 * 6e4), await limited(env, 'loginip:' + ip, 40, 15 * 6e4), await limited(env, 'login:' + email, 100, 15 * 6e4)];
+    if (tooMany.some(Boolean)) return err(429, 'Too many tries. Wait 15 minutes and try again.');
     const u = await env.DB.prepare('SELECT * FROM users WHERE email=?').bind(email).first();
     if (!u) { await hashPassword('x'); return err(401, 'Email or password is wrong.'); }
     const { hash } = await hashPassword(String(b.password || ''), u.pass_salt);
     if (!safeEqual(hash, u.pass_hash)) return err(401, 'Email or password is wrong.');
     await clearLimit(env, key);
+    // Housekeeping: drop expired logins and old rate-limit rows.
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM sessions WHERE expires_at<?').bind(Date.now()),
+      env.DB.prepare('DELETE FROM attempts WHERE since<?').bind(Date.now() - 864e5),
+    ]);
     const cookie = await startSession(env, u.id);
     return json({ user: publicUser(u) }, 200, { 'set-cookie': cookie });
   }
@@ -212,7 +244,11 @@ async function api(req, env, url) {
     if (!safeEqual(hash, u.pass_hash)) return err(401, 'Your current password is wrong.');
     if (String(b.password || '').length < 8) return err(400, 'Use at least 8 characters.');
     const n = await hashPassword(String(b.password));
-    await env.DB.prepare('UPDATE users SET pass_hash=?,pass_salt=? WHERE id=?').bind(n.hash, n.salt, me.id).run();
+    const tok = getCookie(req, COOKIE);
+    await env.DB.batch([
+      env.DB.prepare('UPDATE users SET pass_hash=?,pass_salt=? WHERE id=?').bind(n.hash, n.salt, me.id),
+      env.DB.prepare('DELETE FROM sessions WHERE user_id=? AND token_hash<>?').bind(me.id, await sha256(tok || '')),
+    ]);
     return json({ ok: true });
   }
 
@@ -245,6 +281,26 @@ async function api(req, env, url) {
     return json({ temp });
   }
 
+  // Removing a client also removes their login: account, sessions and watch upload key.
+  // Their documents stay in the coach's space.
+  if (path === '/remove-client' && method === 'POST') {
+    if (me.role !== 'coach') return err(403, 'Only your coach can do that.');
+    const b = await readBody(req);
+    const u = await env.DB.prepare("SELECT id FROM users WHERE id=? AND role='client' AND coach_id=?").bind(String(b.uid || ''), me.id).first();
+    if (!u) return json({ ok: true, removed: false });
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(u.id),
+      env.DB.prepare('DELETE FROM ingest_keys WHERE user_id=?').bind(u.id),
+      env.DB.prepare("DELETE FROM users WHERE id=? AND role='client'").bind(u.id),
+    ]);
+    return json({ ok: true, removed: true });
+  }
+
+  if (path === '/invite' && (method === 'GET' || method === 'POST')) {
+    if (me.role !== 'coach') return err(403, 'Only a coach has a sign-up link.');
+    return json({ code: method === 'POST' ? await newInvite(env, me.id) : await inviteCode(env, me.id, true) });
+  }
+
   // ----- documents -----
   const scope = scopeOf(me);
   if (!scope) return err(403, 'No coach on this account.');
@@ -275,10 +331,14 @@ async function api(req, env, url) {
     if (!canWrite(me, sp.col)) return err(403, 'Not allowed');
     if (method === 'PUT') {
       const text = await req.text();
-      if (text.length > 900000) return err(413, 'Too big');
+      if (text.length > (me.role === 'coach' ? 900000 : CLIENT_DOC_MAX)) return err(413, 'Too big');
       let data;
       try { data = JSON.parse(text); } catch { return err(400, 'Bad JSON'); }
       if (!data || typeof data !== 'object' || Array.isArray(data)) return err(400, 'Bad JSON');
+      if (me.role !== 'coach') {
+        const c = await env.DB.prepare('SELECT COUNT(*) AS n, SUM(id=?) AS have FROM docs WHERE scope=? AND col=?').bind(sp.id, scope, sp.col).first();
+        if (!c.have && c.n >= CLIENT_DOCS_MAX) return err(413, 'Too many items');
+      }
       await env.DB.prepare('INSERT OR REPLACE INTO docs (scope,col,id,data,updated_at) VALUES (?,?,?,?,?)')
         .bind(scope, sp.col, sp.id, JSON.stringify(data), Date.now()).run();
       return json({ ok: true });

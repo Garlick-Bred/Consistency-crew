@@ -48,7 +48,7 @@ p{margin:0}
 .side-f{margin-top:auto;display:grid;gap:8px}
 .sync{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--mute);padding:0 12px}
 .sync i{width:8px;height:8px;border-radius:50%;background:var(--green)}
-.sync.saving i{background:var(--yellow)}.sync.err i,.sync.local i{background:var(--mute)}
+.sync.saving i,.sync.wait i{background:var(--yellow)}.sync.err i,.sync.local i{background:var(--mute)}
 .topbar{display:none}
 .tabbar{display:none}
 main{padding:30px clamp(16px,4vw,52px) 140px;max-width:1240px;width:100%}
@@ -911,9 +911,27 @@ async function loadSeed(){try{const r=await fetch('seed.json',{cache:'no-cache'}
   recompute();saveLocal();try{localStorage.setItem('cc.seedv',String(v))}catch(e){}}catch(e){}}
 function saveLocal(){if(CLOUD)return;try{const o={settings:S.settings};for(const k of COLS)o[k]=(SRC[k]||[]).map(x=>{const y={...x};delete y._p;return y});localStorage.setItem(LSK,JSON.stringify(o))}catch(e){toast('Could not save on this device','err')}}
 const Q={};
-function setSync(st){const t={ok:'Synced',saving:'Saving…',err:'Not saved',local:'Saved on this device'}[st];$$('.sync').forEach(el=>{el.className='sync '+st;el.innerHTML='<i></i>'+t})}
+function setSync(st){const t={ok:'Synced',saving:'Saving…',err:'Not saved',local:'Saved on this device',wait:'Waiting to sync'}[st];$$('.sync').forEach(el=>{el.className='sync '+st;el.innerHTML='<i></i>'+t})}
 function errMsg(e){const c=e&&e.code;return c==='quota_exceeded'?'Storage is full — delete old items':c==='invalid_argument'?'You don’t have permission to save here':c==='resource_exhausted'?'Saving too fast — try again':'Couldn’t save — check your connection'}
 function queue(key,fn){setSync('saving');const p=(Q[key]||Promise.resolve()).catch(()=>{}).then(fn);Q[key]=p;return p.then(()=>{setSync('ok')},e=>{setSync('err');toast(errMsg(e),'err')})}
+/* Outbox: every save is written to this device first and stays there until the server has it.
+   A save that fails for lack of signal is retried, and survives closing the app. */
+const OUT={},OUTBUSY=new Map();let OUTT=null,OUTWAIT=5000;
+const outKey=()=>'cc.outbox.'+(MYUID||'x');
+const outN=()=>Object.keys(OUT).length;
+function saveOut(){try{outN()?localStorage.setItem(outKey(),JSON.stringify(OUT)):localStorage.removeItem(outKey())}catch(e){}}
+function loadOut(){try{const o=JSON.parse(localStorage.getItem(outKey())||'null');if(o&&typeof o==='object')for(const [k,e] of Object.entries(o))if(e&&e.path&&safeId(e.id)&&(e.op==='set'||e.op==='delete'))OUT[k]=e}catch(e){}
+  if(!window._outEv){window._outEv=1;window.addEventListener('online',outFlush);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')outFlush()})}
+  if(outN()){setSync('wait');outFlush()}}
+const outRetry=e=>{const c=e&&e.code;return c!=='invalid_argument'&&c!=='quota_exceeded'};
+function outLater(){if(OUTT)return;OUTT=setTimeout(()=>{OUTT=null;outFlush()},OUTWAIT);OUTWAIT=Math.min(OUTWAIT*2,60000)}
+function outFlush(){if(!CLOUD||!DB)return;for(const k of Object.keys(OUT))outSend(k)}
+function outEnq(path,id,op,body){const key=path+'/'+id;const e={path,id,op,n:Date.now()+'-'+Math.random().toString(36).slice(2,8)};if(op==='set')e.body=body;OUT[key]=e;saveOut();return outSend(key)}
+function outSend(key){const e=OUT[key];if(!e)return Promise.resolve();const n=e.n;if(OUTBUSY.get(key)===n)return Promise.resolve();OUTBUSY.set(key,n);setSync('saving');
+  const p=(Q[key]||Promise.resolve()).catch(()=>{}).then(()=>{const c=OUT[key];if(!c||c.n!==n)return;const d=DB.collection(c.path).doc(c.id);return c.op==='set'?d.set(c.body):d.delete()});Q[key]=p;
+  return p.then(()=>{const c=OUT[key];if(OUTBUSY.get(key)===n)OUTBUSY.delete(key);if(c&&c.n===n){delete OUT[key];saveOut();OUTWAIT=5000;clearTimeout(OUTT);OUTT=null;if(outN())outLater()}setSync(outN()?'wait':'ok')},
+    err=>{const c=OUT[key];if(OUTBUSY.get(key)===n)OUTBUSY.delete(key);if(c&&c.n===n){if(err&&err.code==='revoked'){/* signed out: keep it for the next login */}else if(outRetry(err)){if(!window._outTold){window._outTold=1;setTimeout(()=>{window._outTold=0},60000);toast('No connection. Saved on this device, and it will sync when you’re back online.','err')}outLater()}else{delete OUT[key];toast(errMsg(err),'err')}saveOut()}setSync(outN()?'wait':'err')})}
+function outOverlay(path,rows){for(const e of Object.values(OUT)){if(e.path!==path)continue;const i=rows.findIndex(x=>x.id===e.id);if(e.op==='delete'){if(i>=0)rows.splice(i,1)}else{const r={...clone(e.body||{}),id:e.id,_p:path};if(i>=0)rows[i]=r;else rows.push(r)}}return rows}
 function colPath(col,obj){
   if(ROLE==='client')return (col==='workouts'||col==='sessions')&&MYUID?`members/${MYUID}/${col}`:null;
   if(col==='workouts'||col==='sessions'){const a=col==='workouts'?obj.assignee:obj.athlete;const c=a&&a!=='me'&&clById(a);if(c&&c.uid)return `members/${c.uid}/${col}`}
@@ -927,8 +945,8 @@ function put(col,obj){
   recompute();
   if(!CLOUD){saveLocal();return Promise.resolve()}
   const body=clone(obj);delete body.id;
-  let p=queue(path+'/'+obj.id,()=>DB.collection(path).doc(obj.id).set(body));
-  if(old&&old!==path)p=p.then(()=>queue(old+'/'+obj.id,()=>DB.collection(old).doc(obj.id).delete()));
+  let p=outEnq(path,obj.id,'set',body);
+  if(old&&old!==path)p=p.then(()=>outEnq(old,obj.id,'delete'));
   return p;
 }
 function del(col,id){
@@ -936,7 +954,7 @@ function del(col,id){
   if((col==='exercises'&&PACK.some(e=>e.id===id))||(col==='sessions'&&SPACK.some(e=>e.id===id))){const t={id,deleted:true};if(item&&item._p)t._p=item._p;if(col==='sessions'&&item)t.athlete=item.athlete;return put(col,t)}
   const path=(item&&item._p)||col;SRC[path]=(SRC[path]||[]).filter(x=>x.id!==id);recompute();
   if(!CLOUD){saveLocal();return Promise.resolve()}
-  return queue(path+'/'+id,()=>DB.collection(path).doc(id).delete());
+  return outEnq(path,id,'delete');
 }
 function stText(){let ch=false;[['st-name','name','Mitch']].forEach(([id,k,def])=>{const n=$('#'+id);if(!n)return;const v=n.value.trim()||def;if(v!==(S.settings[k]||def)){S.settings[k]=v;ch=true}});if(ch)saveSettings()}
 function saveSettings(){if(!CLOUD){saveLocal();scheduleRender();return}setSync('saving');DB.doc('settings/app').set(clone(S.settings)).then(()=>setSync('ok')).catch(e=>{setSync('err');toast(errMsg(e),'err')});scheduleRender()}
@@ -1347,7 +1365,7 @@ function rClient(id){return ()=>{
 
 function inviteCard(c){const f=esc(c.name.split(' ')[0]);
   if(WEB){if(c.uid)return `<div class="card invite ok"><div class="inv-h">${ic('check',18)}<b>${f} has an account</b></div><p class="sm">${c.email?esc(c.email)+' · ':''}${f} logs in with their own email and password and only sees their own program, history and progress, plus the exercise library.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" data-act="cview" data-id="${esc(c.id)}" type="button">${ic('eye',15)}Preview ${f}’s view</button><button class="btn ghost sm" data-act="creset" data-id="${esc(c.id)}" type="button">Reset password</button></div></div>`;
-   return `<div class="card invite"><div class="inv-h">${ic('link',18)}<b>${f} doesn’t have an account</b></div><p class="sm">You added ${f} yourself, so only you see this profile. To give someone their own login, send them your sign-up link. When they sign up and pick you, they appear in your client list automatically.</p><div class="invlink"><code>${esc(location.origin+'/#signup')}</code><button class="btn red sm" data-act="signup-copy" type="button">${ic('copy',15)}Copy link</button></div>${(()=>{const acc=S.clients.filter(x=>x.uid&&x.joinedAt&&x.id!==c.id);return acc.length?`<div class="field"><span class="lab">Already signed up? Link ${f}’s account to this profile</span><div style="display:flex;gap:8px;flex-wrap:wrap">${acc.map(x=>`<button class="btn ghost sm" data-act="clink" data-id="${esc(c.id)}" data-from="${esc(x.id)}" type="button">${ic('link',14)}${esc(x.name)}${x.email?' · '+esc(x.email):''}</button>`).join('')}</div><p class="sm">${f} keeps their login and gets this profile’s history and program.</p></div>`:''})()}<button class="lnk" data-act="cview" data-id="${esc(c.id)}" type="button">Preview ${f}’s view</button></div>`}
+   return `<div class="card invite"><div class="inv-h">${ic('link',18)}<b>${f} doesn’t have an account</b></div><p class="sm">You added ${f} yourself, so only you see this profile. To give someone their own login, send them your sign-up link. When they sign up and pick you, they appear in your client list automatically.</p><div class="invlink"><code>${esc(signupLink())}</code><button class="btn red sm" data-act="signup-copy" type="button">${ic('copy',15)}Copy link</button></div>${(()=>{const acc=S.clients.filter(x=>x.uid&&x.joinedAt&&x.id!==c.id);return acc.length?`<div class="field"><span class="lab">Already signed up? Link ${f}’s account to this profile</span><div style="display:flex;gap:8px;flex-wrap:wrap">${acc.map(x=>`<button class="btn ghost sm" data-act="clink" data-id="${esc(c.id)}" data-from="${esc(x.id)}" type="button">${ic('link',14)}${esc(x.name)}${x.email?' · '+esc(x.email):''}</button>`).join('')}</div><p class="sm">${f} keeps their login and gets this profile’s history and program.</p></div>`:''})()}<button class="lnk" data-act="cview" data-id="${esc(c.id)}" type="button">Preview ${f}’s view</button></div>`}
   if(c.uid)return `<div class="card invite ok"><div class="inv-h">${ic('check',18)}<b>${f} is connected</b></div><p class="sm">${f} sees only their own program, history, progress and your feedback, plus the exercise library. Your private notes and other clients stay hidden.</p><button class="btn ghost sm" data-act="cview" data-id="${esc(c.id)}" type="button">${ic('eye',15)}Preview ${f}’s view</button></div>`;
   const waiting=(SRC.members||[]).some(r=>r.join&&r.join===c.code);
   return `<div class="card invite"><div class="inv-h">${ic('link',18)}<b>Invite ${f} to the app</b></div>
@@ -1405,7 +1423,7 @@ function rSettings(){const st=S.settings;const tog=(k,lbl,sub,def=true)=>{const 
  </section>
  <section class="st-sec"><h3 class="st-h">Library & data</h3>
  ${PACK.length?`<div class="card" style="display:grid;gap:6px"><b>Your TrainHeroic library</b><p class="sm">${PACK.length} exercises imported with their demo links, cues, steps and substitutions. Edits and uploads you make are saved on top of the import.</p></div>`:''}
- ${WEB?`<div class="card" style="display:grid;gap:10px"><b>Your account</b><p class="sm">Signed in as ${esc(WEB.user.email)}. Clients sign up at <b>${esc(location.origin)}/#signup</b> and pick you as their coach.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" data-act="account" type="button">Change password</button><button class="btn ghost sm" data-act="account" type="button">Apple Watch runs</button><button class="btn ghost sm" data-act="signup-copy" type="button">${ic('copy',15)}Copy sign-up link</button><button class="btn danger sm" data-act="signout" type="button">${ic('out',15)}Sign out</button></div></div>`:''}
+ ${WEB?`<div class="card" style="display:grid;gap:10px"><b>Your account</b><p class="sm">Signed in as ${esc(WEB.user.email)}. Clients sign up with your private sign-up link. Only people who have the link can create an account.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" data-act="account" type="button">Change password</button><button class="btn ghost sm" data-act="account" type="button">Apple Watch runs</button><button class="btn ghost sm" data-act="signup-copy" type="button">${ic('copy',15)}Copy sign-up link</button><button class="btn ghost sm" data-act="signup-new" type="button">${ic('link',15)}New sign-up link</button><button class="btn danger sm" data-act="signout" type="button">${ic('out',15)}Sign out</button></div></div>`:''}
  <div class="card"><b>Where your data lives</b><p class="sm" style="margin-top:6px">${CLOUD?'Everything syncs across your devices. Clients you share the app with can only read their own program, history and your feedback, plus the exercise library. Your notes, your training and other clients are locked to you.':'This preview saves to this browser only. Open the published app to sync across devices and upload videos.'}</p></div>
  </section></div>
  <footer class="sf"><button class="btn red" data-act="stsave" type="button">Done</button></footer>`}
@@ -1637,7 +1655,8 @@ const A={
  ctab:d=>{UI.ctab=d.k;const s=STACK[STACK.length-1];s&&paintSheet(s.id)},
  cview:d=>{while(STACK.length)closeSheet(true);location.hash='client-'+d.id},
  cinvite:async d=>{let c=clById(d.id);if(!c)return;if(!c.code){c={...c,code:uid().replace(/[^a-z0-9]/gi,'').slice(-10)};await put('clients',c);c=clById(d.id)}const link=APP_URL+'#join-'+c.code;try{await navigator.clipboard.writeText(link);toast('Invite link copied')}catch(e){toast('Copy the link shown in the box')}const t=STACK[STACK.length-1];t&&paintSheet(t.id)},
- cdel:async d=>{const c=clById(d.id);if(!c||!await ask('Remove client?',`${c.name} and their assigned workouts will be removed. Logged sessions are kept in your history.`,'Remove',true))return;
+ cdel:async d=>{const c=clById(d.id);if(!c||!await ask('Remove client?',`${c.name} and their assigned workouts will be removed${WEB&&c.uid?', and their login will stop working':''}. Logged sessions are kept in your history.`,'Remove',true))return;
+   if(WEB&&c.uid){try{const r=await fetch('/api/remove-client',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({uid:c.uid})});if(!r.ok)throw 0}catch(e){toast('Couldn’t remove their login. Check your connection and try again.','err');return}}
    for(const w of S.workouts.filter(w=>w.assignee===c.id))del('workouts',w.id);del('clients',c.id);closeSheet(true)},
  hday:d=>{UI.hDay=d.d||null;if(!d.d)UI.hWk=0;render()},
  hwk:d=>{UI.hWk=(UI.hWk||0)+(+d.d);UI.hDay=null;render()},
@@ -1676,7 +1695,8 @@ const A={
  awkey:async()=>{const had=/new/i.test($('#aw-btn')?.textContent||'');if(had&&!await ask('Make a new upload key?','The old key stops working, so you’ll need to paste the new one into your Shortcut.','Make new key'))return;try{const j=await (await fetch('/api/ingest-key',{method:'POST'})).json();const url=location.origin+'/api/ingest';$('#aw-key').innerHTML=`<div class="aw-k"><span class="lab">Shortcut URL</span><code>${esc(url)}</code><button class="btn ghost sm" data-act="awcopy" data-v="${esc(url)}" type="button">${ic('copy',14)}Copy</button></div><div class="aw-k"><span class="lab">Your upload key · shown once</span><code>${esc(j.key)}</code><button class="btn red sm" data-act="awcopy" data-v="${esc(j.key)}" type="button">${ic('copy',14)}Copy</button></div><p class="sm">Keep this key private: anyone with it can add runs to your log. Paste it into the Shortcut now; you can always make a new one.</p>`;awStatus()}catch(e){toast('Couldn’t make a key','err')}},
  awcopy:async d=>{try{await navigator.clipboard.writeText(d.v);toast('Copied')}catch(e){toast(d.v)}},
  signout:async()=>{if(!await ask('Sign out?','You can log back in with your email and password.','Sign out'))return;try{await fetch('/api/logout',{method:'POST'})}catch(e){}try{localStorage.removeItem(LIVEK)}catch(e){}location.hash='';location.reload()},
- 'signup-copy':async()=>{const l=location.origin+'/#signup';try{await navigator.clipboard.writeText(l);toast('Sign-up link copied')}catch(e){toast(l)}},
+ 'signup-new':async()=>{if(!await ask('Make a new sign-up link?','The old link stops working. People who already have an account are not affected.','Make new link'))return;const had=INVCODE;if(await loadInvite(true)!==had)toast('New sign-up link ready. Copy it to share.');else toast('Couldn’t make a new link. Try again.','err')},
+ 'signup-copy':async()=>{if(WEB&&!INVCODE)await loadInvite();if(WEB&&!INVCODE){toast('Couldn’t get your sign-up link. Try again.','err');return}const l=signupLink();try{await navigator.clipboard.writeText(l);toast('Sign-up link copied')}catch(e){toast(l)}},
  creset:async d=>{const c=clById(d.id);if(!c||!c.uid)return;if(!await ask('Reset '+c.name.split(' ')[0]+'’s password?','They’ll be signed out everywhere and get a temporary password from you. They can change it after logging in.','Reset'))return;try{const r=await fetch('/api/reset-client',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({uid:c.uid})});const j=await r.json();if(!r.ok)throw new Error(j.error);await ask('Temporary password','Password: '+j.temp+' (all lowercase). Send it to '+c.name.split(' ')[0]+'. They log in with '+(c.email||'their email')+' and this password, then change it under My account.','Copy password',false,'Close').then(ok=>{if(ok)navigator.clipboard.writeText(j.temp).then(()=>toast('Copied'),()=>{})})}catch(e){toast(e.message||'Couldn’t reset','err')}},
  pwsave:async()=>{const cur=$('#pw-cur').value,nw=$('#pw-new').value;try{const r=await fetch('/api/password',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({current:cur,password:nw})});const j=await r.json();if(!r.ok)throw new Error(j.error);toast('Password changed');closeSheet(true)}catch(e){toast(e.message||'Couldn’t change it','err')}},
  lmenu:async()=>{const i=LIVE.idx,b=LIVE.blocks[i];if(!b)return;const ex=exById(b.exId)||{name:'Exercise',metric:'load'};const [a,z]=lvGrp(i);const grp=z>a;const it=(v,icn,l,cls='')=>`<button class="asht-i ${cls}" data-r="${v}" type="button">${ic(icn,20)}<span>${l}</span></button>`;
@@ -1786,7 +1806,7 @@ function route(){
 }
 window.addEventListener('hashchange',()=>{MENU=null;while(STACK.length)closeSheet(true);route();window.scrollTo(0,0)});
 function boot(){if(READY)return;READY=true;try{const l=JSON.parse(localStorage.getItem(LIVEK)||'null');if(l&&l.blocks)LIVE=l}catch(e){}route();if(LIVE){renderResume();startTick()}}
-function subCol(path,onRows){if(SUBS[path])return;SUBS[path]=DB.collection(path).onSnapshot(snap=>{SRC[path]=snap.docs.map(d=>({...clone(d.data()||{}),id:d.id,_p:path}));GOT.add(path);recompute();onRows&&onRows();maybeBoot()},err=>{GOT.add(path);maybeBoot();if(err&&err.code!=='revoked')toast('Some data couldn’t load','err')})}
+function subCol(path,onRows){if(SUBS[path])return;SUBS[path]=DB.collection(path).onSnapshot(snap=>{SRC[path]=outOverlay(path,snap.docs.map(d=>({...clone(d.data()||{}),id:d.id,_p:path})));GOT.add(path);recompute();onRows&&onRows();maybeBoot()},err=>{GOT.add(path);maybeBoot();if(err&&err.code!=='revoked')toast('Some data couldn’t load','err')})}
 function subDoc(path,cb){if(SUBS[path])return;SUBS[path]=DB.doc(path).onSnapshot(d=>{cb(d.exists?clone(d.data()):null);GOT.add(path);maybeBoot()},()=>{cb(null);GOT.add(path);maybeBoot()})}
 const GOT=new Set();let NEED=[],BOOTT=null;
 function maybeBoot(){if(!READY&&NEED.every(k=>GOT.has(k))){clearTimeout(BOOTT);boot()}else if(READY)scheduleRender()}
@@ -1818,7 +1838,7 @@ function webDB(){
   const subs=new Set();
   const req=async(method,url,body)=>{const o={method,credentials:'same-origin',headers:{}};if(body!==undefined){o.headers['content-type']='application/json';o.body=JSON.stringify(body)}
     const r=await fetch(url,o);if(r.status===401){location.reload();throw Object.assign(new Error('signed out'),{code:'revoked'})}
-    if(!r.ok){let m='';try{m=(await r.json()).error||''}catch(e){}throw Object.assign(new Error(m),{code:r.status===403?'invalid_argument':r.status===413?'quota_exceeded':r.status===429?'resource_exhausted':'unavailable'})}return r.json()};
+    if(!r.ok){let m='';try{m=(await r.json()).error||''}catch(e){}throw Object.assign(new Error(m),{code:r.status===403||r.status===400?'invalid_argument':r.status===413?'quota_exceeded':r.status===429?'resource_exhausted':'unavailable'})}return r.json()};
   const W=fn=>async(...a)=>{WEBPEND++;try{return await fn(...a)}finally{WEBPEND--}};
   const sub=run=>{const s={run:async()=>{if(WEBPEND)return;await run()}};subs.add(s);run();return()=>subs.delete(s)};
   const poll=()=>subs.forEach(s=>s.run());
@@ -1839,11 +1859,14 @@ async function webMigrate(){
   catch(e){toast('Couldn’t move this device’s data into your account yet','err')}
   for(const k of Object.keys(SRC))delete SRC[k];
 }
-let AUTHM='login',COACHES=null;
+let AUTHM='login',COACHES=null,INVITE='',INVCODE='';
+function readAuthHash(){const h=location.hash.slice(1);const m=h.match(/^signup(?:-([a-f0-9]{16,64}))?$/);if(m&&m[1])INVITE=m[1];AUTHM=m?'signup':h==='coach-setup'?'setup':'login'}
+const signupLink=()=>location.origin+'/#signup'+(INVCODE?'-'+INVCODE:'');
+async function loadInvite(fresh){try{const r=await fetch('/api/invite',{method:fresh?'POST':'GET'});const j=await r.json();if(r.ok&&j.code){INVCODE=j.code;scheduleRender()}}catch(e){}return INVCODE}
 function authView(){const m=AUTHM;const one=COACHES&&COACHES.length===1?COACHES[0]:null;
   const inp=(id,lbl,type,ac,ph='')=>`<label class="field"><span class="lab">${lbl}</span><input id="${id}" type="${type}" autocomplete="${ac}" placeholder="${ph}" ${type==='email'?'autocapitalize="off" spellcheck="false"':''}></label>`;
   const body=m==='signup'?`<h1>Create your account</h1><p class="sm">Sign up, pick your coach and your program shows up here.</p>
-   ${inp('au-name','Your name','text','name')}${inp('au-email','Email','email','email')}${inp('au-pass','Password','password','new-password','At least 8 characters')}
+   ${inp('au-name','Your name','text','name')}${inp('au-email','Email','email','email')}${inp('au-pass','Password','password','new-password','At least 8 characters')}${INVITE?'':inp('au-invite','Invite code','text','off','From your coach’s sign-up link')}
    <div class="field"><span class="lab">Your coach</span>${!COACHES?'<p class="sm">Loading coaches…</p>':!COACHES.length?'<p class="sm">No coaches have set up yet.</p>':one?`<div class="au-coach on"><span class="pav" style="width:40px;height:40px;--c:#188e5c">${esc(initials(one.name))}</span><span><b>${esc(one.name)}</b><small>${esc(one.brand||'Coach')}</small></span>${ic('check',20)}</div><input type="hidden" id="au-coach" value="${esc(one.id)}">`:`<select id="au-coach"><option value="">Choose your coach</option>${COACHES.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}${c.brand?' · '+esc(c.brand):''}</option>`).join('')}</select>`}</div>
    <button class="btn red lg" data-auth="signup" type="button">Create account</button><p class="au-sw">Already have an account? <button class="lnk" data-authm="login" type="button">Log in</button></p>`
   :m==='setup'?`<h1>Coach setup</h1><p class="sm">One time only. Enter the setup code you were given, then create your coach login.</p>
@@ -1854,15 +1877,15 @@ function authView(){const m=AUTHM;const one=COACHES&&COACHES.length===1?COACHES[
    <p class="au-sw">New here? <button class="lnk" data-authm="signup" type="button">Create an account</button></p><p class="au-sw sm">Forgot your password? Ask your coach to reset it.</p>${COACHES&&!COACHES.length?`<p class="au-sw"><button class="lnk" data-authm="setup" type="button">Coach? Set up your account</button></p>`:''}`;
   return `<div class="au"><div class="au-card"><img class="au-logo" src="cc-word.png" alt="Consistency Crew"><div class="au-err" id="au-err" role="alert"></div>${body}</div></div>`}
 function showAuth(){let el=$('#auth');if(!el){el=document.createElement('div');el.id='auth';document.body.append(el);
-   el.addEventListener('click',async e=>{const sw=e.target.closest('[data-authm]');if(sw){AUTHM=sw.dataset.authm;location.hash=AUTHM==='login'?'':AUTHM==='setup'?'coach-setup':'signup';return paintAuth()}
+   el.addEventListener('click',async e=>{const sw=e.target.closest('[data-authm]');if(sw){AUTHM=sw.dataset.authm;location.hash=AUTHM==='login'?'':AUTHM==='setup'?'coach-setup':'signup'+(INVITE?'-'+INVITE:'');return paintAuth()}
      const b=e.target.closest('[data-auth]');if(b)authSubmit(b.dataset.auth,b)});
    el.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){const b=$('[data-auth]',el);b&&b.click()}})}
-  const h=location.hash.slice(1);AUTHM=h==='signup'?'signup':h==='coach-setup'?'setup':'login';paintAuth();
+  readAuthHash();paintAuth();
   if(!COACHES)fetch('/api/coaches').then(r=>r.json()).then(j=>{COACHES=j.coaches||[];paintAuth()}).catch(()=>{COACHES=[]})
-  if(!window._authHash){window._authHash=1;window.addEventListener('hashchange',()=>{if(WEB||!$('#auth'))return;const h=location.hash.slice(1);AUTHM=h==='signup'?'signup':h==='coach-setup'?'setup':'login';paintAuth()})}}
+  if(!window._authHash){window._authHash=1;window.addEventListener('hashchange',()=>{if(WEB||!$('#auth'))return;readAuthHash();paintAuth()})}}
 function paintAuth(){const el=$('#auth');if(!el)return;const keep={};$$('input',el).forEach(i=>{if(i.type!=='hidden')keep[i.id]=i.value});el.innerHTML=authView();for(const [k,v] of Object.entries(keep)){const i=document.getElementById(k);if(i&&i.type!=='password')i.value=v}}
 async function authSubmit(kind,btn){const v=id=>{const n=document.getElementById(id);return n?n.value:''};const errEl=$('#au-err');errEl.textContent='';
-  const body=kind==='login'?{email:v('au-email'),password:v('au-pass')}:kind==='signup'?{name:v('au-name'),email:v('au-email'),password:v('au-pass'),coachId:v('au-coach')}:{code:v('au-code'),name:v('au-name'),email:v('au-email'),password:v('au-pass')};
+  const body=kind==='login'?{email:v('au-email'),password:v('au-pass')}:kind==='signup'?{name:v('au-name'),email:v('au-email'),password:v('au-pass'),coachId:v('au-coach'),invite:INVITE||v('au-invite').trim()}:{code:v('au-code'),name:v('au-name'),email:v('au-email'),password:v('au-pass')};
   btn.disabled=true;try{const r=await fetch('/api/'+(kind==='setup'?'coach-setup':kind),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong');location.hash='';location.reload()}
   catch(e){errEl.textContent=e.message;btn.disabled=false}}
 async function init(){
@@ -1874,7 +1897,8 @@ async function init(){
     if(!me.user){$('#app')&&($('#app').hidden=true);showAuth();return}
     WEB=me;MYUID=me.user.id;ROLE=me.user.role==='coach'?'coach':'client';
     if(ROLE==='coach'){S.settings.name=S.settings.name||me.user.name;await webMigrate();let ic=null;try{ic=localStorage.getItem('cc.impc')}catch(e){}if(ic!==me.user.id){try{const r=await fetch('/api/import-clients',{method:'POST'});if(r.ok||r.status===404||r.status===403)localStorage.setItem('cc.impc',me.user.id)}catch(e){}}}
-    DB=webDB();CLOUD=true;
+    DB=webDB();CLOUD=true;loadOut();
+    if(ROLE==='coach')loadInvite();
     BOOTT=setTimeout(()=>{if(!READY){boot();toast('Still connecting — showing what’s loaded so far','err')}},10000);
     subDoc('settings/app',d=>{if(d)S.settings={...S.settings,...d};scheduleRender()});
     subCol('exercises');
@@ -1885,7 +1909,7 @@ async function init(){
   const [db,user,assets]=await Promise.all([Promise.race([useFn('db'),to]),Promise.race([useFn('user'),to]),Promise.race([useFn('assets'),to])]).catch(()=>[null,null,null]);
   USER=user;ASSETS=assets;
   if(!db){loadLocal();boot();return}
-  DB=db;CLOUD=true;
+  DB=db;CLOUD=true;loadOut();
   let edit=false;try{edit=user?await user.canEdit():false}catch(e){}
   ROLE=edit?'coach':'client';
   BOOTT=setTimeout(()=>{if(!READY){boot();toast('Still connecting — showing what’s loaded so far','err')}},10000);
