@@ -690,6 +690,92 @@ textarea.lv-cm{min-height:50px;border-radius:999px;padding:13px 20px;background:
 .skel{height:280px;border-radius:30px;background:linear-gradient(90deg,var(--panel),var(--panel2),var(--panel));background-size:200% 100%;animation:sk 1.3s infinite}
 @keyframes sk{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ===== IRON (Dec 2026): dark-first restyle of the shell, Today and the workout screen.
+   Everything here overrides rules above; delete this block to go back to the old look. ===== */
+:root{--bg:light-dark(#ffffff,#0b0c0d);--panel:light-dark(#f4f4f2,#15171a);--panel2:light-dark(#e9e9e6,#202327);--line:light-dark(#e1e1dc,#262a2e);--ink:light-dark(#111113,#f3f4f1);--mute:light-dark(#5f6468,#a3a9ae);--gt:light-dark(#0f7048,#3ecf8e);--rub:#15171a}
+.btn{border-radius:14px}.btn.lg{border-radius:16px}.btn.sm{border-radius:12px}
+.btn.red,.btn.red:hover{color:#0b0c0d}
+.tab.on{color:var(--gt)}
+.ph .sm{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+/* Today: day tiles, one card, goal bar underneath */
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px 6px;padding:0;border:0;margin-bottom:16px}
+.wk-h{grid-column:1/-1;justify-content:center;margin:0}.wk-h:not(:has(.wk-today)){display:none}.wk-nav{display:none}
+.wk-l{color:var(--mute)}.wk-l .lnk{color:var(--gt)}
+.wd{position:relative;background:var(--panel);border-radius:14px;min-height:60px;gap:2px;align-content:center;padding:6px 0;font-size:11px;color:var(--mute)}
+.wd b{width:auto;height:auto;background:none!important;box-shadow:none!important;outline:0!important;font:700 22px/1 var(--d);color:var(--ink)}
+.wd.on b{color:var(--gt)}
+.wd.td{box-shadow:inset 0 0 0 1.5px var(--gt)}
+.wd.sel{background:var(--panel2)}.wd.sel span{color:var(--ink)}.wd:hover{background:var(--panel2)}
+.wd.pl::after{content:"";position:absolute;bottom:5px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--mute)}
+.hero{display:block;border-radius:24px;padding:20px}
+.hero::after{display:none}
+.hero .lbl{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#3ecf8e}.hero .lbl svg{display:none}
+.hero h2{font-size:clamp(64px,19vw,84px);line-height:.9;margin:4px 0 8px}
+.hero .hsub{font-size:14px;font-weight:600;color:#a3a9ae;margin:0 0 12px}
+.hero .hth{display:none}
+.hlist{max-width:none;margin-bottom:16px}
+.hlist li{padding:10px 0;border-bottom:0;border-top:1px solid #262a2e}
+.hlist li>span:last-child:not(.hn){font:600 19px var(--d);color:#a3a9ae}
+.hact{flex-wrap:nowrap}.hact .btn.red{flex:1}.hact .btn.dk{background:none;box-shadow:inset 0 0 0 1.5px #30353a}
+.hgoal{display:grid;gap:8px;margin:18px 2px 0}
+.hgoal-h{display:flex;justify-content:space-between;align-items:baseline;font-weight:600}
+.hgoal-h b{font:700 22px/1 var(--d)}.hgoal-h b i{font-style:normal;color:var(--mute)}
+.hgoal-b{display:flex;gap:6px}.hgoal-b span{flex:1;height:6px;border-radius:3px;background:var(--line)}.hgoal-b span.on{background:var(--brand)}
+/* Workout: name on the floor, three figures, one-line sets */
+#live{background:#0b0c0d;--panel:#15171a;--panel2:#202327;--line:#262a2e;--ink:#f3f4f1;--mute:#a3a9ae;--bg:#0b0c0d;--gt:#3ecf8e}
+#live.light{--gt:#0f7048}
+.lv-h{gap:8px;padding-left:10px}
+.lv-t{text-align:left}.lv-t b{font:italic 800 24px/1 var(--d)}.lv-t span{color:var(--mute)}
+.lv-h .btn.red{min-height:44px;padding:0 20px;border-radius:22px;font-size:15px}
+.lv-seg{display:flex;gap:4px;margin:0 20px}.lv-seg i{flex:1;height:4px;border-radius:2px;background:var(--line)}.lv-seg i.on{background:var(--brand)}
+.lv-prog{background:var(--line);margin:0 20px}
+.lv-pills{display:none}
+.lv-scroll{padding:18px 20px 120px}
+.lv-media:has(.art){display:none}
+.lv-body:has(.lv-media .art){grid-template-columns:minmax(0,1fr);max-width:720px}
+.lv-tt{flex-wrap:wrap;align-items:flex-end;row-gap:14px;margin-bottom:14px}.lv-tt .grow{flex:1 0 100%}
+button.lv-meta{display:inline-flex;align-items:center;gap:6px;min-height:28px;border:0;background:none;padding:0;font:600 12px var(--f);letter-spacing:.12em;text-transform:uppercase;color:var(--gt);flex:none}
+.lv-main h2{font-size:clamp(46px,12.5vw,58px);line-height:.92;margin:4px 0 0}
+.lv-tt .lv-tools{margin-left:0;gap:8px}
+.lv-ti,.lv-ti.pl{width:48px;height:48px;background:var(--panel);color:var(--ink)}.lv-ti:hover,.lv-ti.pl:hover{background:var(--panel2)}
+.lv-st{display:grid;grid-template-columns:1.35fr 1fr 1fr;align-items:start;gap:0 12px;padding:12px 14px;border-color:var(--line);border-radius:16px;margin-bottom:14px}
+.lv-sth{display:none}
+.lv-sr{display:block;min-height:0;border:0!important;width:auto}
+.lv-sr span{display:block;width:auto;font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--mute)}
+.lv-sr b{display:block;text-align:left;font:700 20px/1.15 var(--d);color:var(--ink)}.lv-sr svg{display:none}
+.lv-note{background:none!important;padding:0;margin:0 0 14px;font-size:14px;font-weight:400;color:var(--mute);cursor:pointer}.lv-note svg{display:none}
+.lv-note span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.lv-note.open span{display:block}
+.lsh{padding-left:0;margin:0 0 8px}.lsh>span{font-size:24px}.lsh>span small{font:600 17px var(--d);font-style:normal;text-transform:none;color:var(--mute);margin-left:8px}
+.lsh-all{min-height:44px;color:var(--gt)}.lsh-all i{display:none}
+.lset{background:var(--panel);padding:10px 12px}
+.lset .sn{font:700 24px/1 var(--d);color:var(--mute)}
+.lsets.uni .tg{display:none}
+.lin input{width:76px;min-height:52px;font-size:28px!important;background:var(--bg);border-color:var(--line)}.lin input.w{width:84px}
+.ubtn{border:0;min-width:0;padding:0 2px;color:var(--mute);font-weight:600}
+.chk{width:48px;height:48px;border-width:1.5px;border-color:#30353a;color:var(--mute)}
+.lset.done{background:#12241c}
+.lset.done .lin input{background:transparent;border-color:transparent}
+.lset.done .chk{color:#0b0c0d;transform:none}
+@media(max-width:420px){.lset{grid-template-columns:26px minmax(0,1fr) 48px;row-gap:4px}.lset .sn{grid-row:1/3;grid-column:1}.lset .tg{grid-column:2;grid-row:1;font-size:12px}.lset .tg b{display:inline;margin-left:5px;font:600 12px var(--f);color:var(--mute)}.lset .lin{grid-column:2;grid-row:2;padding-left:0;justify-content:flex-start}.lset .chk{grid-column:3;grid-row:1/3;width:48px;height:48px}
+ .lsets.uni .lset .sn,.lsets.uni .lset .lin,.lsets.uni .lset .chk{grid-row:1}}
+.lsetn{margin-top:10px}.lsetn .rnd{width:40px;height:40px}
+.lv-cm{border-radius:14px;border-color:var(--line)}
+.lv-f{background:linear-gradient(transparent,var(--bg) 30%);padding-left:16px;padding-right:16px}
+.lv-f .btn{border-radius:16px;min-height:56px}.lv-f .btn.dk:first-child{background:none;color:var(--mute)}
+.asht-i.cur{color:var(--gt,#3ecf8e)}
+/* Rest of the app: same language as Today and the workout screen */
+.ph h1{font-size:clamp(40px,11vw,54px);line-height:.95}
+.sh h2{font-style:italic}
+.chip{border-radius:12px;min-height:40px}
+.seg{border-radius:14px}.seg button{border-radius:11px}
+.card,.stat{border-radius:18px}
+.wc{padding:20px;gap:10px}
+.wc h3{font-size:clamp(34px,10vw,44px);font-style:italic;line-height:.92}
+.wc ul{gap:0;font-size:15px}.wc li{padding:7px 0;border-top:1px solid var(--line);font-weight:600}.wc li span{font:600 17px var(--d)}
+.ex{border-radius:18px}.ex .meta b{font-style:italic}
+.art.l{--ab:light-dark(#F1F2F0,#202327);--af:light-dark(#111113,#f3f4f1);--al:light-dark(#0F6B44,#3ecf8e);--aw:light-dark(#188E5C,#3ecf8e);box-shadow:none}
+.mw:has(.art.l) .vbadge{background:light-dark(rgba(17,17,19,.07),rgba(255,255,255,.12));color:light-dark(#111113,#f3f4f1)}
+#live .art.l{--ab:var(--panel2);--af:var(--ink);--al:var(--gt)}
 </style>
 </head>
 <body>
@@ -790,7 +876,7 @@ let DB=null,ASSETS=null,USER=null,CLOUD=false,READY=false,ROLE='coach',CM=null,M
 let BUILD=null,LIVE=null,EDITEX=null,EDITC=null,PICK=null,MENU=null,FIRSTRING=true,CLIP=null;
 const LSK='coachmitch.v2',LIVEK='coachmitch.live',LTHK='cc.livetheme';
 let LTH='dark';try{LTH=localStorage.getItem(LTHK)==='light'?'light':'dark'}catch(e){}
-const applyLTH=()=>{const el=$('#live');if(el)el.classList.toggle('light',LTH==='light')};
+const applyLTH=()=>{document.documentElement.dataset.theme=LTH;const el=$('#live');if(el)el.classList.toggle('light',LTH==='light')};document.documentElement.dataset.theme=LTH;
 const APP_URL='https://claude.ai/artifact/HJFzakZmKXBaUYrGjRG93f';
 let SRC={},ARCHIDS={},ARCH={};const SUBS={},LINKING=new Set();
 let PACK=[],SPACK=[],EXM=new Map(),NIDX=new Map();
@@ -1009,9 +1095,9 @@ let HSEL=null,HSWP=null;
 function heroGo(step){const base=new Date((HSEL||TODAY())+'T12:00:00');const nd=addDays(base,step);const k=dkey(nd);
   UI.hDay=k;UI.hWk=Math.round((weekStart(nd)-weekStart(new Date()))/(7*864e5));haptic&&haptic();render();
   const h=$('.hero');if(h){h.classList.remove('sw-l','sw-r');void h.offsetWidth;h.classList.add(step>0?'sw-l':'sw-r')}}
-document.addEventListener('touchstart',e=>{const h=e.target.closest&&e.target.closest('.hero');if(!h||e.touches.length!==1)return;HSWP={x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}},{passive:true});
-document.addEventListener('touchend',e=>{if(!HSWP)return;const t=e.changedTouches[0];const dx=t.clientX-HSWP.x,dy=t.clientY-HSWP.y,dt=Date.now()-HSWP.t;HSWP=null;
-  if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5&&dt<800)heroGo(dx<0?1:-1)},{passive:true});
+document.addEventListener('touchstart',e=>{const wkEl=e.target.closest&&e.target.closest('.week');const h=wkEl||(e.target.closest&&e.target.closest('.hero'));if(!h||e.touches.length!==1)return;HSWP={x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now(),wk:!!wkEl}},{passive:true});
+document.addEventListener('touchend',e=>{if(!HSWP)return;const t=e.changedTouches[0];const dx=t.clientX-HSWP.x,dy=t.clientY-HSWP.y,dt=Date.now()-HSWP.t,wk=HSWP.wk;HSWP=null;
+  if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5&&dt<800){if(wk){haptic&&haptic();A.hwk({d:dx<0?1:-1})}else heroGo(dx<0?1:-1)}},{passive:true});
 function vToday(){
   const a=CM||'me';const now=new Date();const ws=weekStart(now);const wsk=dkey(ws),lwk=dkey(addDays(ws,-7));
   const mine=sessOf(a);const wk=mine.filter(s=>s.day>=wsk),lw=mine.filter(s=>s.day>=lwk&&s.day<wsk);
@@ -1026,7 +1112,7 @@ function vToday(){
   FIRSTRING=false;
   let heroMain;
   const heroW=(w,lbl)=>{const mix=muscleMix(w);const bl=w.blocks||[];return `<p class="lbl">${ic('cal',17)}${lbl} · ${estMin(w)} min</p><div class="hopen" role="button" tabindex="0" data-act="wprev" data-id="${esc(w.id)}" aria-label="See details for ${esc(w.title)}"><h2>${esc(w.title)}<span class="hopen-i">${ic('right',22)}</span></h2>
-    <div class="chips">${mix.slice(0,4).map(([m])=>tag(m)).join('')}</div>
+    <p class="hsub">${esc(mix.slice(0,4).map(([m])=>m).concat(bl.length+' exercise'+(bl.length===1?'':'s')).join(' · '))}</p>
     <ul class="hlist">${bl.slice(0,4).map(b=>`<li><span class="hn"><span class="hth">${art(exById(b.exId)||{name:'Exercise'},true)}</span>${esc(exById(b.exId)?.name||'Exercise')}</span><span>${esc(targetStr(b))}</span></li>`).join('')}${bl.length>4?`<li style="color:#a9a9ae">+ ${bl.length-4} more</li>`:''}</ul></div>
     <div class="hact"><button class="btn red lg" data-act="start" data-id="${esc(w.id)}" type="button">${ic('play',18)}Start workout</button>${CM?'':`<button class="btn dk lg" data-act="editwk" data-id="${esc(w.id)}" type="button">Edit</button>`}</div>`};
   if(UI.hDay){const k=UI.hDay,dn=doneIds();const dws=S.workouts.filter(w=>w.assignee===a&&w.date===k);const open=dws.filter(w=>!dn.has(w.id));const ds=mine.filter(s=>s.day===k);const dl=esc(fmtDay(k));
@@ -1039,14 +1125,14 @@ function vToday(){
   }
   else if(next){const mix=muscleMix(next);const bl=next.blocks||[];
     heroMain=`<p class="lbl">${ic('cal',17)}Up next · <b>${esc(fmtDay(next.date))}</b> · ${estMin(next)} min</p><div class="hopen" role="button" tabindex="0" data-act="wprev" data-id="${esc(next.id)}" aria-label="See details for ${esc(next.title)}"><h2>${esc(next.title)}<span class="hopen-i">${ic('right',22)}</span></h2>
-    <div class="chips">${mix.slice(0,4).map(([m])=>tag(m)).join('')}</div>
+    <p class="hsub">${esc(mix.slice(0,4).map(([m])=>m).concat(bl.length+' exercise'+(bl.length===1?'':'s')).join(' · '))}</p>
     <ul class="hlist">${bl.slice(0,4).map(b=>`<li><span class="hn"><span class="hth">${art(exById(b.exId)||{name:'Exercise'},true)}</span>${esc(exById(b.exId)?.name||'Exercise')}</span><span>${esc(targetStr(b))}</span></li>`).join('')}${bl.length>4?`<li style="color:#a9a9ae">+ ${bl.length-4} more</li>`:''}</ul></div>
     <div class="hact"><button class="btn red lg" data-act="start" data-id="${esc(next.id)}" type="button">${ic('play',18)}Start workout</button>${CM?'':`<button class="btn dk lg" data-act="editwk" data-id="${esc(next.id)}" type="button">Edit</button>`}</div>`;
   }else{
     heroMain=`<p class="lbl">${ic('cal',17)}${esc(greet)}</p><h2>${CM?'Nothing scheduled yet':'Nothing on the plan'}</h2><p style="color:#b8b8bd;max-width:44ch;margin-bottom:22px">${CM?'Your coach hasn’t posted your next workout. You can still log a session.':'Start a blank session and add exercises as you go, or build today’s workout first.'}</p>
     <div class="hact"><button class="btn red lg" data-act="quick" data-a="${esc(a)}" type="button">${ic('play',18)}Quick start</button>${CM?'':`<button class="btn dk lg" data-act="newwk" data-a="me" data-d="${TODAY()}" type="button">Plan today</button>`}</div>`;
   }
-  const hero=`<section class="hero"><div>${heroMain}</div><div class="hring">${ringSvg}<div><p class="num" style="font-size:20px;text-transform:uppercase">Weekly goal</p><p class="sm">sessions this week</p></div></div><div class="week">${days}</div></section>`;
+  const hero=`<div class="week">${days}</div><section class="hero"><div>${heroMain}</div></section><div class="hgoal" role="img" aria-label="${wk.length} of ${goal} sessions this week"><div class="hgoal-h"><span>Weekly goal</span><b>${wk.length}<i> / ${goal}</i></b></div><div class="hgoal-b">${[...Array(Math.max(1,Math.min(goal,10)))].map((_,i)=>`<span class="${i<wk.length?'on':''}"></span>`).join('')}</div></div>`;
   const vw=wk.reduce((s,x)=>s+volOf(x),0),vl=lw.reduce((s,x)=>s+volOf(x),0);
   const tw=wk.reduce((s,x)=>s+(x.durationSec||0),0),tl=lw.reduce((s,x)=>s+(x.durationSec||0),0);
   const sw=wk.reduce((s,x)=>s+setsOf(x),0),sl=lw.reduce((s,x)=>s+setsOf(x),0);
@@ -1470,11 +1556,13 @@ function lvPanel(title,html,o={}){return new Promise(res=>{const d=document.crea
  document.body.append(d);requestAnimationFrame(()=>d.classList.add('on'));o.onOpen&&o.onOpen(d)})}
 function rLive(){
   const L=LIVE;const b=L.blocks[L.idx];const ex=b?(exById(b.exId)||{name:'Deleted exercise',metric:'load'}):null;const m=ex?.metric||'load';const {t,d}=liveTotals();
-  const head=`<header class="lv-h"><button class="icb" data-act="lhide" aria-label="Minimise workout" type="button">${ic('down')}</button><button class="icb" data-act="ltheme" aria-label="${LTH==='light'?'Switch to dark mode':'Switch to light mode'}" aria-pressed="${LTH==='light'}" type="button">${ic(LTH==='light'?'moon':'sun')}</button><div class="lv-t"><b>${esc(L.title)}</b><span><span id="lv-clock">0:00</span>${L.athlete!=='me'?' · '+esc(athName(L.athlete)):''} · ${d}/${t} sets</span></div><span style="width:42px;flex:none"></span><button class="btn red sm" data-act="lfin" type="button">Finish</button></header><div class="lv-prog"><i style="width:${t?d/t*100:0}%"></i></div>`;
+  const head=`<header class="lv-h"><button class="icb" data-act="lhide" aria-label="Minimise workout" type="button">${ic('down')}</button><div class="lv-t"><b>${esc(L.title)}</b><span><span id="lv-clock">0:00</span>${L.athlete!=='me'?' · '+esc(athName(L.athlete)):''} · ${d}/${t} sets</span></div><button class="btn red sm" data-act="lfin" type="button">Finish</button></header>${t&&t<=30?`<div class="lv-seg" role="img" aria-label="${d} of ${t} sets done">${[...Array(t)].map((_,k)=>`<i class="${k<d?'on':''}"></i>`).join('')}</div>`:`<div class="lv-prog"><i style="width:${t?d/t*100:0}%"></i></div>`}`;
   const pills=`<nav class="lv-pills">${lvGroups().map(([a,z])=>{const on=L.idx>=a&&L.idx<=z;const bs=L.blocks.slice(a,z+1);const dn=bs.every(bk=>bk.sets.length&&bk.sets.every(s=>s.done));return `<button class="pill ${on?'on':''} ${dn&&!on?'dn':''} ${z>a?'ssp':''}" data-act="lgo" data-i="${a}" type="button">${z>a?ic('link',13):''}${bs.map(bk=>{const e=exById(bk.exId);return `<span class="dot" style="--c:${MC[e?.muscle]||'#777'}"></span>${z>a?`<span class="ssn">${esc(e?.name||'Exercise')}</span>`:esc(e?.name||'Exercise')}`}).join('<span class="ssp-plus">+</span>')}</button>`}).join('')}<button class="pill" data-act="ladd" type="button">${ic('plus',14)}Exercise</button></nav>`;
   if(!b)return `<div class="lv">${head}${pills}<div class="lv-scroll"><div class="lempty"><img class="pl" src="${LTH==='light'?'cc-icon.png':'cc-icon-w.png'}" alt=""><h2>Blank session</h2><p style="color:#a2a2aa">Add exercises as you go. Your previous numbers fill in automatically.</p><button class="btn red lg" data-act="ladd" type="button">${ic('plus',18)}Add exercises</button>${L.notes?`<p class="lv-note">${esc(L.notes)}</p>`:''}</div></div>${restBar()}</div>`;
   const [gs,ge]=lvGrp(L.idx);const grp=ge>gs;
   const sec=(bi,lab)=>{const b=L.blocks[bi];const ex=exById(b.exId)||{name:'Deleted exercise',metric:'load'};const m=ex.metric||'load';const lp=lastPerf(L.athlete,b.exId);const LF=liveFields(b,ex);const bu=b.u||'kg';
+  const GS=lvGroups();const pos=`${GS.findIndex(g=>bi>=g[0]&&bi<=g[1])+1} of ${GS.length}`;const tgts=b.sets.map(s=>s.plan?setTarget(s.plan,b.mode||'reps',bu):(s.target||'—'));const uni=tgts.length>0&&tgts.every(x=>x===tgts[0]);
+  const meta=`<button class="lv-meta" data-act="llist" type="button" aria-label="Exercise ${pos}. Show all exercises">${pos}${esc([ex.muscle,ex.equip].filter(Boolean).map(x=>' · '+x).join(''))}${ic('down',14)}</button>`;
   const dl=safeUrl(ex.link);const demoI=!dl?'':CANEMBED&&ytId(dl)?`<button class="icb lv-ti pl" data-act="ytplay" data-u="${esc(dl)}" data-n="${esc(ex.name)}" type="button" aria-label="Watch demo of ${esc(ex.name)}">${ic('play',18)}</button>`:`<a class="icb lv-ti pl" href="${esc(dl)}" target="_blank" rel="noopener noreferrer" aria-label="Watch demo of ${esc(ex.name)}">${ic('play',18)}</a>`;
   const tools=`<div class="lv-tools">${demoI}<button class="icb lv-ti" data-act="lswap" type="button" aria-label="Swap ${esc(ex.name)}">${ic('swap',20)}</button><button class="icb lv-ti" data-act="lmenu" type="button" aria-label="More options for ${esc(ex.name)}">${ic('more',20)}</button></div>`;
   const row=(s,j)=>{const pl=s.plan||{target:s.target};const tgt=s.plan?setTarget(pl,b.mode||'reps',bu):(s.target||'—');let inp='';
@@ -1482,18 +1570,18 @@ function rLive(){
     if(LF.d)inp=I('d','Kilometres','km')+'km'+I('t','Minutes','min')+'min';
     else{if(LF.t)inp+=I('t','Seconds','sec','numeric')+'sec';if(LF.w)inp+=I('w','Weight','—')+`<button class="ubtn" data-act="lunit" type="button" aria-label="Switch units">${bu}</button>`+(LF.r?'<span>×</span>':'');if(LF.r)inp+=I('r','Reps',b.mode==='amrap'?'max':'—','numeric')+(LF.w?'':'reps');if(LF.rpe)inp+='<span>@</span>'+I('rpe','RPE','RPE')}
     return `<div class="lset ${s.done?'done':''}"><span class="sn">${lab?`<small>${lab}</small>`:''}${j+1}</span><div class="tg">Target<b>${esc(tgt)}</b></div><div class="lin">${inp}</div><button class="chk" data-act="ltick" data-j="${j}" aria-label="${s.done?'Undo set':'Complete set'} ${j+1}${lab?' of '+esc(ex.name):''}" type="button">${ic('check',26)}</button></div>`};
-  return `${grp?`<div class="ssx-h"><div class="ssx-th">${art(ex,true)}<span class="ssx-l">${lab}</span></div><div class="ssx-n"><span>${esc([ex.muscle,ex.equip].filter(Boolean).join(' · '))}</span><h2>${esc(ex.name)}</h2></div>${tools}</div>`:`<div class="lv-tt">${isArt(ex)?`<h2 class="sr">${esc(ex.name)}</h2><span class="lv-meta">${esc([ex.muscle,ex.equip].filter(Boolean).join(' · '))}</span>`:`<div class="grow">${tag(ex.muscle)}<h2>${esc(ex.name)}</h2></div>`}${tools}</div>`}
-   ${bi===0&&L.notes&&!grp?`<p class="lv-note">${ic('note',18)}<span>${esc(L.notes)}</span></p>`:''}
-   ${b.note?`<p class="lv-note">${ic('note',18)}<span>${esc(b.note)}</span></p>`:''}
+  return `${grp?`<div class="ssx-h"><div class="ssx-th">${art(ex,true)}<span class="ssx-l">${lab}</span></div><div class="ssx-n">${meta}<h2>${esc(ex.name)}</h2></div>${tools}</div>`:`<div class="lv-tt"><div class="grow">${meta}<h2>${esc(ex.name)}</h2></div>${tools}</div>`}
+   ${bi===0&&L.notes&&!grp?`<p class="lv-note" data-act="lnote">${ic('note',18)}<span>${esc(L.notes)}</span></p>`:''}
+   ${b.note?`<p class="lv-note" data-act="lnote">${ic('note',18)}<span>${esc(b.note)}</span></p>`:''}
    ${lvStats(b,ex)}
-   <div class="lsh"><span>Sets</span><button class="lsh-all ${b.sets.every(x=>x.done)?'on':''}" data-act="ltickall" type="button" aria-label="${b.sets.every(x=>x.done)?'Undo all sets':'Complete all sets'}${lab?' of '+esc(ex.name):''}">${b.sets.every(x=>x.done)?'All done':'Complete all'}<i>${ic('checks',20)}</i></button></div>
-   <div class="lsets">${b.sets.map(row).join('')}</div>
+   <div class="lsh"><span>Sets${uni&&tgts[0]!=='—'?`<small>target ${esc(tgts[0])}</small>`:''}</span><button class="lsh-all ${b.sets.every(x=>x.done)?'on':''}" data-act="ltickall" type="button" aria-label="${b.sets.every(x=>x.done)?'Undo all sets':'Complete all sets'}${lab?' of '+esc(ex.name):''}">${b.sets.every(x=>x.done)?'All done':'Complete all'}<i>${ic('checks',20)}</i></button></div>
+   <div class="lsets ${uni?'uni':''}">${b.sets.map(row).join('')}</div>
    <div class="lsetn"><button class="rnd" data-act="lrmset" type="button" aria-label="Remove a set" ${b.sets.length<2?'disabled':''}>−</button><b>Set</b><button class="rnd" data-act="laddset" type="button" aria-label="Add a set">+</button></div>
    <textarea class="lv-cm" id="lc-${bi}" data-lc="${bi}" rows="1" placeholder="Add exercise note" aria-label="Note for ${esc(ex.name)}">${esc(b.cmt||'')}</textarea>
 `};
   const ex0=exById(L.blocks[gs].exId)||{name:'Deleted exercise',metric:'load'};
   const letter=String.fromCharCode(65+lvGroups().findIndex(g=>g[0]===gs));
-  const body=grp?`<section class="lv-body ssg"><div class="lv-main"><div class="ssg-h"><span class="ss-tag">${ic('link',13)}Superset</span><span class="ssg-t">One set of each, back to back, then rest</span></div>${gs===0&&L.notes?`<p class="lv-note">${ic('note',18)}<span>${esc(L.notes)}</span></p>`:''}${L.blocks.slice(gs,ge+1).map((x,k)=>`<div class="ssx" data-b="${gs+k}">${sec(gs+k,letter+(k+1))}</div>`).join('')}</div></section>`
+  const body=grp?`<section class="lv-body ssg"><div class="lv-main"><div class="ssg-h"><span class="ss-tag">${ic('link',13)}Superset</span><span class="ssg-t">One set of each, back to back, then rest</span></div>${gs===0&&L.notes?`<p class="lv-note" data-act="lnote">${ic('note',18)}<span>${esc(L.notes)}</span></p>`:''}${L.blocks.slice(gs,ge+1).map((x,k)=>`<div class="ssx" data-b="${gs+k}">${sec(gs+k,letter+(k+1))}</div>`).join('')}</div></section>`
     :`<section class="lv-body"><div class="lv-media">${demoBox(ex0,{player:true,auto:true})}</div><div class="lv-main" data-b="${gs}">${sec(gs,'')}</div></section>`;
   const gdone=L.blocks.slice(gs,ge+1).every(x=>x.sets.every(y=>y.done));const prv=gs>0?lvGrp(gs-1)[0]:-1;
   return `<div class="lv">${head}${pills}<div class="lv-scroll">${body}</div>
@@ -1600,7 +1688,7 @@ const A={
  stcol:d=>{stText();S.settings.color=d.v;saveSettings();paintSheet('settings')},
  ststep:d=>{stText();S.settings.stepKg=+d.v;saveSettings();paintSheet('settings')},
  ststepl:d=>{stText();S.settings.stepLb=+d.v;saveSettings();paintSheet('settings')},
- stlth:d=>{stText();LTH=d.v==='light'?'light':'dark';try{localStorage.setItem(LTHK,LTH)}catch(e){}paintSheet('settings')},
+ stlth:d=>{stText();LTH=d.v==='light'?'light':'dark';try{localStorage.setItem(LTHK,LTH)}catch(e){}applyLTH();paintSheet('settings')},
  exitcm:()=>{CM=null;location.hash='clients';render()},
  // workouts
  newwk:d=>openBuilder(null,{a:d.a===undefined?undefined:(d.a||null),d:d.d||''}),
@@ -1699,6 +1787,8 @@ const A={
  'signup-copy':async()=>{if(WEB&&!INVCODE)await loadInvite();if(WEB&&!INVCODE){toast('Couldn’t get your sign-up link. Try again.','err');return}const l=signupLink();try{await navigator.clipboard.writeText(l);toast('Sign-up link copied')}catch(e){toast(l)}},
  creset:async d=>{const c=clById(d.id);if(!c||!c.uid)return;if(!await ask('Reset '+c.name.split(' ')[0]+'’s password?','They’ll be signed out everywhere and get a temporary password from you. They can change it after logging in.','Reset'))return;try{const r=await fetch('/api/reset-client',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({uid:c.uid})});const j=await r.json();if(!r.ok)throw new Error(j.error);await ask('Temporary password','Password: '+j.temp+' (all lowercase). Send it to '+c.name.split(' ')[0]+'. They log in with '+(c.email||'their email')+' and this password, then change it under My account.','Copy password',false,'Close').then(ok=>{if(ok)navigator.clipboard.writeText(j.temp).then(()=>toast('Copied'),()=>{})})}catch(e){toast(e.message||'Couldn’t reset','err')}},
  pwsave:async()=>{const cur=$('#pw-cur').value,nw=$('#pw-new').value;try{const r=await fetch('/api/password',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({current:cur,password:nw})});const j=await r.json();if(!r.ok)throw new Error(j.error);toast('Password changed');closeSheet(true)}catch(e){toast(e.message||'Couldn’t change it','err')}},
+ lnote:(d,el)=>{el.classList.toggle('open')},
+ llist:async()=>{const gs=lvGroups();const cur=lvGrp(LIVE.idx)[0];const v=await lvPanel('Exercises',gs.map(([a,z],k)=>{const bs=LIVE.blocks.slice(a,z+1);const dn=bs.every(b=>b.sets.length&&b.sets.every(x=>x.done));return `<button class="asht-i ${a===cur?'cur':''}" data-r="i${a}" type="button">${ic(dn?'check':'right',20)}<span>${k+1}. ${bs.map(b=>esc(exById(b.exId)?.name||'Exercise')).join(' + ')}</span></button>`}).join(''));if(v&&v[0]==='i')A.lgo({i:v.slice(1)})},
  lmenu:async()=>{const i=LIVE.idx,b=LIVE.blocks[i];if(!b)return;const ex=exById(b.exId)||{name:'Exercise',metric:'load'};const [a,z]=lvGrp(i);const grp=z>a;const it=(v,icn,l,cls='')=>`<button class="asht-i ${cls}" data-r="${v}" type="button">${ic(icn,20)}<span>${l}</span></button>`;
   const hasTips=(ex.cues||[]).length||(ex.steps||[]).length||ex.desc||safeUrl(ex.link);const LF=liveFields(b,ex);
   const v=await lvPanel(ex.name,it('cmt','note','Add comment')+(safeUrl(ex.link)?it('demo','play','Watch demo'):'')+(hasTips?it('tips','eye','How to do it'):'')+it('swap','swap','Swap exercise')+it('hist','hist','History')+(LF.w?it('pct','pct','Percent calculator'):'')+it('unit','dumb','Switch to '+((b.u||'kg')==='kg'?'lb':'kg'))+(grp?it('unss','link','Unlink superset'):(i<LIVE.blocks.length-1?it('ss','link','Superset with next exercise'):''))+it('add','plus','Add exercise to end of session')+it('rm','trash','Remove exercise','del'));
