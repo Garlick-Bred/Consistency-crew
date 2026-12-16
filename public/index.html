@@ -830,7 +830,7 @@ const MUSCLES=['Legs','Back','Chest','Shoulders','Arms','Core','Conditioning','M
 const MC={Legs:'#e10600',Back:'#1d4ed8',Chest:'#f5c400',Shoulders:'#5B89B5',Arms:'#a3a7ad',Core:'#5b5b66',Conditioning:'#ff6a13',Mobility:'#0f766e'};
 const EQUIP=['Barbell','Dumbbell','Kettlebell','Machine','Cable','Bodyweight','Band','Suspension','Cardio'];
 const METRICS={load:'Weight × reps',reps:'Reps',time:'Time',distance:'Distance'};
-const CCOL=['#e10600','#1d4ed8','#5B89B5','#f5c400','#ff6a13','#0f766e','#db2777','#475569'];
+const CCOL=['#6C77AE','#5F8C79','#9C6B5C','#85709F','#9A7D45','#557F8F','#976574','#5E6672'];
 const RESTS=[0,30,45,60,75,90,120,150,180,240,300];
 const EFFORT=['Easy','Steady','Hard','Very hard','All out'];
 const PRESETS={load:['5×5','3×8','4×6','3×10','3×12','5×3'],reps:['3×10','3×12','4×8','3×AMRAP'],time:['3×30s','3×45s','3×60s','4×20s'],distance:['1×5 km','1×10 km','6×400 m','1×3 km']};
@@ -1494,7 +1494,7 @@ function rAssign(){const src=S.workouts.filter(w=>!w.assignee||w.assignee==='me'
  <footer class="sf"><span class="sm">A copy is made, so the template stays untouched</span><button class="btn red" data-act="asgdo" ${ASG.wid&&ASG.a?'':'disabled'} type="button">Assign</button></footer>`}
 
 /* ---------- settings ---------- */
-const PCOLS=['#5B89B5','#111113','#1d4ed8','#e10600','#ff6a13','#7c3aed','#0f766e','#c026d3'];
+const PCOLS=['#5B89B5','#111113','#6C77AE','#5F8C79','#9C6B5C','#85709F','#557F8F','#976574'];
 const myPhoto=()=>{const p=S.settings.photo;return safeId(p)?`/_blob/${p}`:/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p||'')?p:''};
 function avatar(sz=44){const st=S.settings;const ph=myPhoto();return `<span class="pav${ph?' ph':''}" style="--c:${esc(st.color||'#5B89B5')};width:${sz}px;height:${sz}px;font-size:${Math.round(sz*.4)}px">${ph?`<img src="${esc(ph)}" alt="">`:esc(initials(st.name||'Mitch'))}</span>`}
 function rSettings(){const st=S.settings;const tog=(k,lbl,sub,def=true)=>{const on=st[k]===undefined?def:!!st[k];return `<button class="tgl-row" data-act="sttog" data-k="${k}" role="switch" aria-checked="${on}" type="button"><span class="grow"><b>${lbl}</b>${sub?`<span class="sm">${sub}</span>`:''}</span><span class="tgl ${on?'on':''}" aria-hidden="true"><i></i></span></button>`};
