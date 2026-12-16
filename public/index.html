@@ -756,9 +756,10 @@ button.lv-meta{display:inline-flex;align-items:center;gap:6px;min-height:28px;bo
 .chk{width:48px;height:48px;border-width:1.5px;border-color:#30353a;color:var(--mute)}
 .lset.done{background:linear-gradient(100deg,#2B4257 0%,#1F3042 38%,#18222E 72%,#15191E 100%);box-shadow:inset 0 0 0 1px rgba(157,190,221,.14)}
 #live.light .lset.done{background:linear-gradient(100deg,#D3E1EE 0%,#E3ECF5 45%,#F1F5F9 100%);box-shadow:inset 0 0 0 1px rgba(54,98,138,.16)}
-.lset.done .lin input,.lset.done .lin input:disabled{color:var(--ink);-webkit-text-fill-color:var(--ink);opacity:1}
+.lset.done .lin input:not(.hsw-in),.lset.done .lin input:not(.hsw-in):disabled{color:var(--ink);-webkit-text-fill-color:var(--ink);opacity:1}
 .lset.done .ubtn,.lset.done .lin>span{color:var(--mute)}
-#live.light .lset.done .lin input{background:transparent;border-color:transparent}
+#live.light .lset.done .lin input:not(.hsw-in){background:transparent;border-color:transparent}
+.lv-h,.lv-seg,.lv-prog{flex:none}.lv-seg{padding-bottom:2px}
 .lsh{align-items:flex-end}.lsh>span small{display:block;margin:4px 0 0!important;white-space:nowrap}.lsh-all{white-space:nowrap}
 .lset.done .lin input{background:transparent;border-color:transparent}
 .lset.done .chk{color:#0b0c0d;transform:none}
@@ -1549,7 +1550,9 @@ function lvSetUnit(b,to){const from=b.u||'kg';if(from===to)return;const st=to===
     const p=x.plan;if(!p)return;if(!p.ou){const o=lvOrig(b,j);if(o)Object.assign(p,o)}
     if(p.ou){const f=(o,cur)=>o==null||o===''?cur:to===p.ou?o:rd(conv(+o,p.ou,to));p.w=f(p.ow,p.w);p.w2=f(p.ow2,p.w2)}else{p.w=conv(p.w,from,to);p.w2=conv(p.w2,from,to)}});b.u=to}
 // A workout started before the profile unit was right: exercises not started yet move to the profile unit.
-function lvFixUnits(){if(!LIVE||!S.settings||!S.settings.units)return;const u=dU();let ch=false;LIVE.blocks.forEach(b=>{if((b.u||'kg')!==u&&!b.sets.some(s=>s.done||(s._m&&s._m.w)||(s._a&&s._a.w))){lvSetUnit(b,u);ch=true}});if(ch)saveLive()}
+function lvFixUnits(){if(!LIVE)return;let ch=false;const st=x=>x==='lb'?5:2.5;
+  LIVE.blocks.forEach(b=>b.sets.forEach((x,j)=>{const p=x.plan;if(!p||p.ou)return;const o=lvOrig(b,j);if(!o)return;Object.assign(p,o);const bu=b.u||'kg';const f=v=>v==null||v===''?v:bu===o.ou?v:Math.round(conv(+v,o.ou,bu)/st(bu))*st(bu);p.w=f(o.ow);p.w2=f(o.ow2);ch=true}));
+  if(!S.settings||!S.settings.units){if(ch)saveLive();return}const u=dU();LIVE.blocks.forEach(b=>{if((b.u||'kg')!==u&&!b.sets.some(s=>s.done||(s._m&&s._m.w)||(s._a&&s._a.w))){lvSetUnit(b,u);ch=true}});if(ch)saveLive()}
 function openLive(){lvFixUnits();applyLTH();liveSwipe($('#live'));$('#live').classList.add('on');document.body.classList.add('lock');paintLive();renderResume();startTick()}
 function hideLive(){kpClose();$('#live').classList.remove('on');if(!STACK.length)document.body.classList.remove('lock');renderResume()}
 function liveTotals(){let t=0,d=0;for(const b of LIVE.blocks)for(const s of b.sets){t++;if(s.done)d++}return {t,d}}
