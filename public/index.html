@@ -1542,7 +1542,15 @@ function liveSwipe(el){if(el._sw)return;el._sw=1;let sx=0,sy=0,st=0,ok=false;
   el.addEventListener('touchstart',e=>{const t=e.touches[0];ok=e.touches.length===1&&!e.target.closest('input,textarea,select,.lv-pills,.chips,.sheet,.rest,[data-noswipe]');sx=t.clientX;sy=t.clientY;st=Date.now()},{passive:true});
   el.addEventListener('touchend',e=>{if(!ok||!LIVE||LIVE.fin)return;ok=false;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Date.now()-st>700||Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.6)return;
     const [gs,ge]=lvGrp(LIVE.idx);const i=dx<0?ge+1:(gs>0?lvGrp(gs-1)[0]:-1);if(i<0||i>=LIVE.blocks.length)return;LIVE._slide=dx<0?'l':'r';A.lgo({i})},{passive:true})}
-function openLive(){applyLTH();liveSwipe($('#live'));$('#live').classList.add('on');document.body.classList.add('lock');paintLive();renderResume();startTick()}
+function lvOrig(b,j){if(!LIVE||!LIVE.workoutId)return null;const w=S.workouts.find(x=>x.id===LIVE.workoutId);const ob=w&&(w.blocks||[]).find(x=>x.exId===b.exId);const ss=ob&&ob.sets||[];const s=ss[j]||ss[ss.length-1];return s?{ou:ob.u||'kg',ow:s.w,ow2:s.w2}:null}
+// Switch one live exercise to another unit. Weights you typed stay as typed; pre-filled weights and the planned target convert, rounded to plate steps.
+function lvSetUnit(b,to){const from=b.u||'kg';if(from===to)return;const st=to==='lb'?5:2.5;const rd=n=>Math.round(n/st)*st;
+  b.sets.forEach((x,j)=>{if(x.w!==''&&x.w!=null&&!(x._m&&x._m.w)&&!(x._a&&x._a.w)){const n=conv(+x.w,from,to);if(isFinite(n))x.w=rd(n)}
+    const p=x.plan;if(!p)return;if(!p.ou){const o=lvOrig(b,j);if(o)Object.assign(p,o)}
+    if(p.ou){const f=(o,cur)=>o==null||o===''?cur:to===p.ou?o:rd(conv(+o,p.ou,to));p.w=f(p.ow,p.w);p.w2=f(p.ow2,p.w2)}else{p.w=conv(p.w,from,to);p.w2=conv(p.w2,from,to)}});b.u=to}
+// A workout started before the profile unit was right: exercises not started yet move to the profile unit.
+function lvFixUnits(){if(!LIVE||!S.settings||!S.settings.units)return;const u=dU();let ch=false;LIVE.blocks.forEach(b=>{if((b.u||'kg')!==u&&!b.sets.some(s=>s.done||(s._m&&s._m.w)||(s._a&&s._a.w))){lvSetUnit(b,u);ch=true}});if(ch)saveLive()}
+function openLive(){lvFixUnits();applyLTH();liveSwipe($('#live'));$('#live').classList.add('on');document.body.classList.add('lock');paintLive();renderResume();startTick()}
 function hideLive(){kpClose();$('#live').classList.remove('on');if(!STACK.length)document.body.classList.remove('lock');renderResume()}
 function liveTotals(){let t=0,d=0;for(const b of LIVE.blocks)for(const s of b.sets){t++;if(s.done)d++}return {t,d}}
 function paintLive(){if(!LIVE)return;const el=$('#live');const sc=$('.lv-scroll',el);const st=sc?sc.scrollTop:0;el.innerHTML=LIVE.fin?rFinish():rLive();const ns=$('.lv-scroll',el);if(ns&&!LIVE._jump)ns.scrollTop=st;LIVE._jump=false;LIVE._pop=false;if(KP){if(LIVE.idx!==KP.idx||LIVE.fin)kpClose();else kpPaint()}if(LIVE._slide){const lb=$('.lv-body',el);lb&&lb.classList.add('sl-'+LIVE._slide);LIVE._slide=null}
@@ -1782,7 +1790,7 @@ const A={
    }
    saveLive();paintLive();
  },
- lunit:()=>{const b=LIVE.blocks[LIVE.idx];const from=b.u||'kg',to=from==='kg'?'lb':'kg';b.sets.forEach(x=>{if(x.w!==''&&x.w!=null&&!(x._m&&x._m.w)&&!(x._a&&x._a.w)){const n=conv(+x.w,from,to),st=to==='lb'?5:2.5;if(isFinite(n))x.w=Math.round(n/st)*st}});b.sets.forEach(x=>{const p=x.plan;if(!p)return;if(p.ou){const f=(o,cur)=>{if(o==null||o==='')return cur;if(to===p.ou)return o;const n=conv(+o,p.ou,to),st=to==='lb'?5:2.5;return Math.round(n/st)*st};p.w=f(p.ow,p.w);p.w2=f(p.ow2,p.w2)}else{p.w=conv(p.w,from,to);p.w2=conv(p.w2,from,to)}});b.u=to;saveLive();paintLive()},
+ lunit:()=>{const b=LIVE.blocks[LIVE.idx];lvSetUnit(b,(b.u||'kg')==='kg'?'lb':'kg');saveLive();paintLive()},
  clink:async d=>{const c=clById(d.id),x=clById(d.from);if(!c||!x||!x.uid)return;if(!await ask('Link '+x.name+' to '+c.name+'?',x.name+' ('+(x.email||'their account')+') will see '+c.name+'’s program and history. The separate profile created at sign-up is removed.','Link'))return;
    const moveW=S.workouts.filter(w=>w.assignee===x.id),moveS=S.sessDb.filter(z=>z.athlete===x.id);
    await linkClient({...c,email:x.email,joinedAt:x.joinedAt},x.uid);for(const w of moveW)await put('workouts',{...w,assignee:c.id});for(const z of moveS)await put('sessions',{...z,athlete:c.id});await del('clients',x.id);toast(c.name+' is linked')},

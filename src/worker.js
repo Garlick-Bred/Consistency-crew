@@ -387,6 +387,9 @@ async function api(req, env, url) {
       if (!it || !COL_RE.test(it.col || '') || !validId(it.id) || !it.data || typeof it.data !== 'object') continue;
       const k = it.col + '\u0000' + it.id;
       const ts = +it.data.updatedAt || 0;
+      // A device's saved settings never replace the account's: a new phone or browser
+      // would otherwise reset choices like the unit to that device's defaults.
+      if (it.col === 'settings' && existing.has(k)) continue;
       if (existing.has(k) && existing.get(k) >= ts) continue;
       stmts.push(env.DB.prepare('INSERT OR REPLACE INTO docs (scope,col,id,data,updated_at) VALUES (?,?,?,?,?)')
         .bind(scope, it.col, it.id, JSON.stringify(it.data), ts || Date.now()));
