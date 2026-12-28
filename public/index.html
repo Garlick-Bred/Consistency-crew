@@ -1055,7 +1055,7 @@ function saveLive(){try{LIVE?localStorage.setItem(LIVEK,JSON.stringify(LIVE)):lo
 let liveT;const saveLiveSoon=()=>{clearTimeout(liveT);liveT=setTimeout(saveLive,400)};
 
 /* ---------- UI primitives ---------- */
-function toast(msg,kind){const t=document.createElement('div');t.className='toast '+(kind||'');t.textContent=msg;$('#toasts').append(t);setTimeout(()=>t.remove(),kind==='err'?4200:2600)}
+function toast(msg,kind){for(const o of $$('#toasts .toast'))if(o.textContent===msg)o.remove();const t=document.createElement('div');t.className='toast '+(kind||'');t.textContent=msg;$('#toasts').append(t);setTimeout(()=>t.remove(),kind==='err'?4200:2600)}
 function ask(title,body,ok='OK',danger=false,cancel='Cancel'){return new Promise(res=>{const d=document.createElement('div');d.className='dlg';d.innerHTML=`<div role="alertdialog" aria-modal="true"><h3></h3><p></p><div class="acts"><button class="btn ghost" data-r="0" type="button"></button><button class="btn ${danger?'red':'ink'}" data-r="1" type="button"></button></div></div>`;$('h3',d).textContent=title;$('p',d).textContent=body;$('[data-r="0"]',d).textContent=cancel;$('[data-r="1"]',d).textContent=ok;d.addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b||e.target===d){d.remove();res(!!(b&&b.dataset.r==='1'))}});document.body.append(d);$('[data-r="1"]',d).focus()})}
 const STACK=[];
 function openSheet(id,fn,o={}){
@@ -1914,9 +1914,12 @@ function route(){
 }
 window.addEventListener('hashchange',()=>{MENU=null;while(STACK.length)closeSheet(true);route();window.scrollTo(0,0)});
 function boot(){if(READY)return;READY=true;try{const l=JSON.parse(localStorage.getItem(LIVEK)||'null');if(l&&l.blocks)LIVE=l}catch(e){}route();if(LIVE){renderResume();startTick()}}
-function subCol(path,onRows){if(SUBS[path])return;SUBS[path]=DB.collection(path).onSnapshot(snap=>{SRC[path]=outOverlay(path,snap.docs.map(d=>({...clone(d.data()||{}),id:d.id,_p:path})));GOT.add(path);recompute();onRows&&onRows();maybeBoot()},err=>{GOT.add(path);maybeBoot();if(err&&err.code!=='revoked')toast('Some data couldn’t load','err')})}
-function subDoc(path,cb){if(SUBS[path])return;SUBS[path]=DB.doc(path).onSnapshot(d=>{cb(d.exists?clone(d.data()):null);GOT.add(path);maybeBoot()},()=>{cb(null);GOT.add(path);maybeBoot()})}
-const GOT=new Set();let NEED=[],BOOTT=null;
+function subCol(path,onRows){if(SUBS[path])return;SUBS[path]=DB.collection(path).onSnapshot(snap=>{LOADED.add(path);SRC[path]=outOverlay(path,snap.docs.map(d=>({...clone(d.data()||{}),id:d.id,_p:path})));GOT.add(path);recompute();onRows&&onRows();maybeBoot()},err=>{GOT.add(path);maybeBoot();if(err&&err.code!=='revoked'&&!LOADED.has(path))loadTrouble()})}
+/* A failed refresh keeps what is already on screen and tries again on its own, so it stays quiet.
+   Only data that has never loaded gets a message, at most once a minute. */
+function loadTrouble(){if(window._loadTold)return;window._loadTold=1;setTimeout(()=>{window._loadTold=0},60000);toast('Weak connection. Some data hasn’t loaded yet, still trying.','err')}
+function subDoc(path,cb){if(SUBS[path])return;SUBS[path]=DB.doc(path).onSnapshot(d=>{LOADED.add(path);cb(d.exists?clone(d.data()):null);GOT.add(path);maybeBoot()},()=>{if(!LOADED.has(path))cb(null);GOT.add(path);maybeBoot()})}
+const GOT=new Set(),LOADED=new Set();let NEED=[],BOOTT=null;
 function maybeBoot(){if(!READY&&NEED.every(k=>GOT.has(k))){clearTimeout(BOOTT);boot()}else if(READY)scheduleRender()}
 function ensureMemberSubs(){for(const c of S.clients)if(c.uid&&safeId(c.uid)){subCol(`members/${c.uid}/workouts`);subCol(`members/${c.uid}/sessions`)}}
 const profileFor=c=>({cid:c.id,name:c.name,perWeek:+c.perWeek||3,color:c.color||'#5B89B5',archiveId:ARCHIDS[c.id]||null,linkedAt:c.linkedAt||Date.now()});
@@ -1945,10 +1948,11 @@ async function awStatus(){const el=$('#aw-st');if(!el)return;try{const j=await (
 function webDB(){
   const subs=new Set();
   const req=async(method,url,body)=>{const o={method,credentials:'same-origin',headers:{}};if(body!==undefined){o.headers['content-type']='application/json';o.body=JSON.stringify(body)}
-    const r=await fetch(url,o);if(r.status===401){location.reload();throw Object.assign(new Error('signed out'),{code:'revoked'})}
+    let cut;if(method==='GET'){const ac=new AbortController();o.signal=ac.signal;cut=setTimeout(()=>ac.abort(),30000)}
+    let r;try{r=await fetch(url,o);if(cut&&r.ok)return await r.json()}finally{clearTimeout(cut)}if(r.status===401){location.reload();throw Object.assign(new Error('signed out'),{code:'revoked'})}
     if(!r.ok){let m='';try{m=(await r.json()).error||''}catch(e){}throw Object.assign(new Error(m),{code:r.status===403||r.status===400?'invalid_argument':r.status===413?'quota_exceeded':r.status===429?'resource_exhausted':'unavailable'})}return r.json()};
   const W=fn=>async(...a)=>{WEBPEND++;try{return await fn(...a)}finally{WEBPEND--}};
-  const sub=run=>{const s={run:async()=>{if(WEBPEND)return;await run()}};subs.add(s);run();return()=>subs.delete(s)};
+  const sub=run=>{const s={busy:false,run:async()=>{if(WEBPEND||s.busy)return;s.busy=true;try{await run()}finally{s.busy=false}}};subs.add(s);s.run();return()=>subs.delete(s)};
   const poll=()=>subs.forEach(s=>s.run());
   setInterval(()=>{if(document.visibilityState==='visible')poll()},20000);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')poll()});
