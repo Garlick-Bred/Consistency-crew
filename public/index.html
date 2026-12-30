@@ -717,6 +717,12 @@ textarea.lv-cm{min-height:50px;border-radius:999px;padding:13px 20px;background:
 .hlist li{padding:10px 0;border-bottom:0;border-top:1px solid #262a2e}
 .hlist li>span:last-child:not(.hn){font:600 19px var(--d);color:#a3a9ae}
 .hact{flex-wrap:nowrap}.hact .btn.red{flex:1}.hact .btn.dk{background:none;box-shadow:inset 0 0 0 1.5px #30353a}
+.htabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:0 0 18px}
+.htab{display:flex;flex-direction:column;justify-content:space-between;gap:4px;min-width:0;min-height:58px;padding:10px 12px;border:0;border-radius:14px;background:none;box-shadow:inset 0 0 0 1.5px #30353a;color:#a3a9ae;text-align:left}
+.htab b{font-size:14px;line-height:1.2;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.htab span{font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:4px}
+.htab.on{background:#202327;box-shadow:inset 0 0 0 1.5px #9DBEDD;color:#f3f4f1}.htab.on span{color:#9DBEDD}
+.hero .hopen{margin-top:4px}
 .hgoal{display:grid;gap:8px;margin:18px 2px 0}
 .hgoal-h{display:flex;justify-content:space-between;align-items:baseline;font-weight:600}
 .hgoal-h b{font:700 22px/1 var(--d)}.hgoal-h b i{font-style:normal;color:var(--mute)}
@@ -1105,6 +1111,12 @@ function heroGo(step){const base=new Date((HSEL||TODAY())+'T12:00:00');const nd=
 document.addEventListener('touchstart',e=>{const wkEl=e.target.closest&&e.target.closest('.week');const h=wkEl||(e.target.closest&&e.target.closest('.hero'));if(!h||e.touches.length!==1)return;HSWP={x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now(),wk:!!wkEl}},{passive:true});
 document.addEventListener('touchend',e=>{if(!HSWP)return;const t=e.changedTouches[0];const dx=t.clientX-HSWP.x,dy=t.clientY-HSWP.y,dt=Date.now()-HSWP.t,wk=HSWP.wk;HSWP=null;
   if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5&&dt<800){if(wk){haptic&&haptic();A.hwk({d:dx<0?1:-1})}else heroGo(dx<0?1:-1)}},{passive:true});
+// Everything on one day for an athlete: planned workouts (AM before PM), each with its session once done, then any extra sessions.
+const ampm=t=>/\bAM\b/.test(t||'')?0:/\bPM\b/.test(t||'')?2:1;
+function dayItems(a,k){const ws=S.workouts.filter(w=>w.assignee===a&&w.date===k).sort((x,y)=>ampm(x.title)-ampm(y.title));
+  const by=new Map();for(const s of S.sessions)if(s.workoutId&&!by.has(s.workoutId))by.set(s.workoutId,s);
+  const ids=new Set(ws.map(w=>w.id));
+  return ws.map(w=>{const s=by.get(w.id);return s?{id:s.id,s}:{id:w.id,w}}).concat(sessOf(a).filter(s=>s.day===k&&!ids.has(s.workoutId)).reverse().map(s=>({id:s.id,s})))}
 function vToday(){
   const a=CM||'me';const now=new Date();const ws=weekStart(now);const wsk=dkey(ws),lwk=dkey(addDays(ws,-7));
   const mine=sessOf(a);const wk=mine.filter(s=>s.day>=wsk),lw=mine.filter(s=>s.day>=lwk&&s.day<wsk);
@@ -1122,19 +1134,19 @@ function vToday(){
     <p class="hsub">${esc(mix.slice(0,4).map(([m])=>m).concat(bl.length+' exercise'+(bl.length===1?'':'s')).join(' · '))}</p>
     <ul class="hlist">${bl.slice(0,4).map(b=>`<li><span class="hn"><span class="hth">${art(exById(b.exId)||{name:'Exercise'},true)}</span>${esc(exById(b.exId)?.name||'Exercise')}</span><span>${esc(targetStr(b))}</span></li>`).join('')}${bl.length>4?`<li style="color:#a9a9ae">+ ${bl.length-4} more</li>`:''}</ul></div>
     <div class="hact"><button class="btn red lg" data-act="start" data-id="${esc(w.id)}" type="button">${ic('play',18)}Start workout</button>${CM?'':`<button class="btn dk lg" data-act="editwk" data-id="${esc(w.id)}" type="button">Edit</button>`}</div>`};
-  if(UI.hDay){const k=UI.hDay,dn=doneIds();const dws=S.workouts.filter(w=>w.assignee===a&&w.date===k);const open=dws.filter(w=>!dn.has(w.id));const ds=mine.filter(s=>s.day===k);const dl=esc(fmtDay(k));
-    if(open.length){heroMain=heroW(open[0],`${k<TODAY()?'Missed':'Planned'} · <b>${dl}</b>`)+(open.length>1?`<p class="sm" style="margin-top:12px;color:#a9a9ae">+ ${open.length-1} more workout${open.length>2?'s':''} this day</p>`:'')}
-    else if(ds.length){const x=ds[0];heroMain=`<p class="lbl">${ic('check',17)}Completed · <b>${dl}</b></p><div class="hopen" role="button" tabindex="0" data-act="sess" data-id="${esc(x.id)}" aria-label="See session details"><h2>${esc(x.title||'Session')}<span class="hopen-i">${ic('right',22)}</span></h2>
+  const heroS=x=>`<p class="lbl">${ic('check',17)}Completed · <b>${esc(fmtDay(x.day))}</b></p><div class="hopen" role="button" tabindex="0" data-act="sess" data-id="${esc(x.id)}" aria-label="See session details"><h2>${esc(x.title||'Session')}<span class="hopen-i">${ic('right',22)}</span></h2>
       <ul class="hlist">${(x.entries||[]).slice(0,4).map(e=>`<li><span class="hn"><span class="hth">${art(exById(e.exId)||{name:'Exercise'},true)}</span>${esc(exById(e.exId)?.name||'Exercise')}</span><span>${(e.sets||[]).length} sets</span></li>`).join('')}${(x.entries||[]).length>4?`<li style="color:#a9a9ae">+ ${(x.entries||[]).length-4} more</li>`:''}</ul></div>
-      <div class="hact"><button class="btn red lg" data-act="sess" data-id="${esc(x.id)}" type="button">View session</button></div>`}
+      <div class="hact"><button class="btn red lg" data-act="sess" data-id="${esc(x.id)}" type="button">View session</button></div>`;
+  // One day's card. With two or more workouts, tabs on top switch between them; it opens on the first one still to do.
+  const heroDay=(its,lbl)=>{const cur=its.find(i=>i.id===UI.hPick)||its.find(i=>i.w)||its[0];
+    const tabs=its.length>1?`<div class="htabs" role="group" aria-label="Workouts this day">${its.map(i=>{const o=i.w||i.s;return `<button class="htab ${i===cur?'on':''}" data-act="hpick" data-id="${esc(i.id)}" aria-pressed="${i===cur}" type="button"><b>${esc(o.title||'Session')}</b><span>${i.s?ic('check',14)+'Done':estMin(o)+' min'}</span></button>`}).join('')}</div>`:'';
+    return tabs+(cur.w?heroW(cur.w,lbl):heroS(cur.s))};
+  if(UI.hDay){const k=UI.hDay,its=dayItems(a,k),dl=esc(fmtDay(k));
+    if(its.length)heroMain=heroDay(its,`${k<TODAY()?'Missed':'Planned'} · <b>${dl}</b>`);
     else{heroMain=`<p class="lbl">${ic('cal',17)}<b>${dl}</b></p><h2>${k<TODAY()?'No session logged':'Nothing planned'}</h2><p style="color:#b8b8bd;max-width:44ch;margin-bottom:22px">${k<TODAY()?'Nothing was logged on this day.':CM?'Your coach hasn’t posted a workout for this day.':'A rest day, unless you plan something.'}</p>
       ${CM||k<TODAY()?'':`<div class="hact"><button class="btn dk lg" data-act="newwk" data-a="me" data-d="${k}" type="button">${ic('plus',18)}Plan this day</button></div>`}`}
   }
-  else if(next){const mix=muscleMix(next);const bl=next.blocks||[];
-    heroMain=`<p class="lbl">${ic('cal',17)}Up next · <b>${esc(fmtDay(next.date))}</b> · ${estMin(next)} min</p><div class="hopen" role="button" tabindex="0" data-act="wprev" data-id="${esc(next.id)}" aria-label="See details for ${esc(next.title)}"><h2>${esc(next.title)}<span class="hopen-i">${ic('right',22)}</span></h2>
-    <p class="hsub">${esc(mix.slice(0,4).map(([m])=>m).concat(bl.length+' exercise'+(bl.length===1?'':'s')).join(' · '))}</p>
-    <ul class="hlist">${bl.slice(0,4).map(b=>`<li><span class="hn"><span class="hth">${art(exById(b.exId)||{name:'Exercise'},true)}</span>${esc(exById(b.exId)?.name||'Exercise')}</span><span>${esc(targetStr(b))}</span></li>`).join('')}${bl.length>4?`<li style="color:#a9a9ae">+ ${bl.length-4} more</li>`:''}</ul></div>
-    <div class="hact"><button class="btn red lg" data-act="start" data-id="${esc(next.id)}" type="button">${ic('play',18)}Start workout</button>${CM?'':`<button class="btn dk lg" data-act="editwk" data-id="${esc(next.id)}" type="button">Edit</button>`}</div>`;
+  else if(next){heroMain=heroDay(next.date?dayItems(a,next.date):[{id:next.id,w:next}],`Up next · <b>${esc(fmtDay(next.date))}</b>`);
   }else{
     heroMain=`<p class="lbl">${ic('cal',17)}${esc(greet)}</p><h2>${CM?'Nothing scheduled yet':'Nothing on the plan'}</h2><p style="color:#b8b8bd;max-width:44ch;margin-bottom:22px">${CM?'Your coach hasn’t posted your next workout. You can still log a session.':'Start a blank session and add exercises as you go, or build today’s workout first.'}</p>
     <div class="hact"><button class="btn red lg" data-act="quick" data-a="${esc(a)}" type="button">${ic('play',18)}Quick start</button>${CM?'':`<button class="btn dk lg" data-act="newwk" data-a="me" data-d="${TODAY()}" type="button">Plan today</button>`}</div>`;
@@ -1765,6 +1777,7 @@ const A={
    if(WEB&&c.uid){try{const r=await fetch('/api/remove-client',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({uid:c.uid})});if(!r.ok)throw 0}catch(e){toast('Couldn’t remove their login. Check your connection and try again.','err');return}}
    for(const w of S.workouts.filter(w=>w.assignee===c.id))del('workouts',w.id);del('clients',c.id);closeSheet(true)},
  hday:d=>{UI.hDay=d.d||null;if(!d.d)UI.hWk=0;render()},
+ hpick:d=>{UI.hPick=d.id;render()},
  hwk:d=>{UI.hWk=(UI.hWk||0)+(+d.d);UI.hDay=null;render()},
  ytplay:d=>ytOpen(d.u,d.n),
  sess:d=>openSheet('sess-'+d.id,rSess(d.id),{live:true}),
